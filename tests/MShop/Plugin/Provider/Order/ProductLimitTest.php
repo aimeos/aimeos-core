@@ -116,8 +116,8 @@ class ProductLimitTest extends \PHPUnit\Framework\TestCase
 		$product = $this->products['CNE']->setQuantity( 3 )
 			->setPrice( $priceManager->create()->setValue( '3.50' ) );
 
-		$this->expectException( \Aimeos\MShop\Plugin\Exception::class );
-		$this->object->update( $this->order, 'addProduct.after', $product );
+		$this->updateFails( 'addProduct.after', $product );
+		$this->assertEquals( 2, $product->getQuantity() );
 	}
 
 
@@ -133,8 +133,8 @@ class ProductLimitTest extends \PHPUnit\Framework\TestCase
 		$product = $this->products['CNE']->setQuantity( 1 );
 		$this->order->addProduct( $product );
 
-		$this->expectException( \Aimeos\MShop\Plugin\Exception::class );
-		$this->object->update( $this->order, 'addProduct.after', $product );
+		$this->updateFails( 'addProduct.after', $product );
+		$this->assertEquals( ['CNC'], $this->order->getProducts()->getProductCode()->values()->all() );
 	}
 
 
@@ -154,8 +154,8 @@ class ProductLimitTest extends \PHPUnit\Framework\TestCase
 			->setPrice( $priceManager->create()->setValue( '10.00' ) );
 		$this->order->addProduct( $product );
 
-		$this->expectException( \Aimeos\MShop\Plugin\Exception::class );
-		$this->object->update( $this->order, 'addProduct.after', $product );
+		$this->updateFails( 'addProduct.after', $product );
+		$this->assertEquals( 1, $product->getQuantity() );
 	}
 
 
@@ -246,5 +246,19 @@ class ProductLimitTest extends \PHPUnit\Framework\TestCase
 
 		$this->expectException( \Aimeos\MShop\Plugin\Exception::class );
 		$this->object->update( $this->order, 'setProducts.after', [] );
+	}
+
+
+	protected function updateFails( string $action, $value )
+	{
+		try
+		{
+			$this->object->update( $this->order, $action, $value );
+			$this->fail( 'Plugin provider exception expected' );
+		}
+		catch( \Aimeos\MShop\Plugin\Provider\Exception $e )
+		{
+			$this->assertEquals( 409, $e->getCode() );
+		}
 	}
 }

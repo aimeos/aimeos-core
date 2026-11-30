@@ -143,7 +143,8 @@ class ProductLimit
 			$this->checkWithCurrency( $order, $entry );
 		}
 
-		$this->checkTotals( $order );
+		// only the added product can be reduced if the totals are exceeded
+		$this->checkTotals( $order, $action === 'addProduct.after' ? $value : null );
 
 		return $value;
 	}
@@ -188,8 +189,10 @@ class ProductLimit
 		$currencyId = $value->getPrice()->getCurrencyId();
 
 		if( isset( $config['single-value-max'][$currencyId] )
-			&& $value->getPrice()->getValue() * $value->getQuantity() > (float) $config['single-value-max'][$currencyId] // @phpstan-ignore binaryOp.invalid
+			&& ( $price = (float) $value->getPrice()->getValue() ) * $value->getQuantity() > (float) $config['single-value-max'][$currencyId]
 		) {
+			$this->reduce( $order, $value, floor( (float) $config['single-value-max'][$currencyId] / $price ) ); // reset to allowed value
+
 			$msg = $this->context()->translate( 'mshop', 'The maximum product value is %1$s' );
 			throw new \Aimeos\MShop\Plugin\Provider\Exception( sprintf( $msg, (string) $config['single-value-max'][$currencyId] ), 409 );
 		}
@@ -200,17 +203,22 @@ class ProductLimit
 	 * Checks for the limits of all products in the basket
 	 *
 	 * @param \Aimeos\MShop\Order\Item\Iface $order Basket object
+	 * @param \Aimeos\MShop\Order\Item\Product\Iface|null $added Added order product which is reduced if limits are exceeded
 	 * @return void
 	 * @throws \Aimeos\MShop\Plugin\Provider\Exception If one limit is exceeded
 	 */
-	protected function checkTotals( \Aimeos\MShop\Order\Item\Iface $order ) : void
+	protected function checkTotals( \Aimeos\MShop\Order\Item\Iface $order, ?\Aimeos\MShop\Order\Item\Product\Iface $added = null ) : void
 	{
 		$totals = [];
 		$config = $this->getItemBase()->getConfig();
 
 		if( isset( $config['total-number-max'] ) && !is_array( $config['total-number-max'] )
-			&& $order->getProducts()->sum( fn( $product ) => $product->getQuantity() ) > (int) $config['total-number-max']
+			&& ( $sum = $order->getProducts()->sum( fn( $product ) => $product->getQuantity() ) ) > (int) $config['total-number-max']
 		) {
+			if( $added ) {
+				$this->reduce( $order, $added, $added->getQuantity() - $sum + (int) $config['total-number-max'] );
+			}
+
 			$msg = $this->context()->translate( 'mshop', 'The maximum quantity of all products is %1$d' );
 			throw new \Aimeos\MShop\Plugin\Provider\Exception( sprintf( $msg, (int) $config['total-number-max'] ), 409 );
 		}
@@ -224,11 +232,32 @@ class ProductLimit
 
 		foreach( $totals as $currencyId => $total )
 		{
-			if( isset( $config['total-value-max'][$currencyId] ) && $total > (float) $config['total-value-max'][$currencyId] )
+			if( isset( $config['total-value-max'][$currencyId] ) && $total > ( $max = (float) $config['total-value-max'][$currencyId] ) )
 			{
+				if( $added && $added->getPrice()->getCurrencyId() === $currencyId && ( $price = (float) $added->getPrice()->getValue() ) > 0 ) {
+					$this->reduce( $order, $added, $added->getQuantity() - ceil( round( ( $total - $max ) / $price, 6 ) ) );
+				}
+
 				$msg = $this->context()->translate( 'mshop', 'The maximum value of all products is %1$s' );
 				throw new \Aimeos\MShop\Plugin\Provider\Exception( sprintf( $msg, (string) $config['total-value-max'][$currencyId] ), 409 );
 			}
+		}
+	}
+
+
+	/**
+	 * Reduces the quantity of the order product or removes it if no quantity is left
+	 *
+	 * @param \Aimeos\MShop\Order\Item\Iface $order Basket object
+	 * @param \Aimeos\MShop\Order\Item\Product\Iface $product Order product item to reduce
+	 * @param float $quantity Allowed quantity of the product
+	 */
+	protected function reduce( \Aimeos\MShop\Order\Item\Iface $order, \Aimeos\MShop\Order\Item\Product\Iface $product, float $quantity ) : void
+	{
+		if( $quantity > 0 ) {
+			$product->setQuantity( $quantity );
+		} elseif( ( $pos = $order->getProducts()->search( $product, true ) ) !== null ) {
+			$order->deleteProduct( (int) $pos );
 		}
 	}
 }

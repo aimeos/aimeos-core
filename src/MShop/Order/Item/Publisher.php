@@ -51,17 +51,37 @@ trait Publisher
 	/**
 	 * Sends updates to all listeners of the given action.
 	 *
+	 * All listeners are notified even if some of them report errors, so the
+	 * order is updated completely and the errors are thrown afterwards.
+	 *
 	 * @param string $action Name of the action
 	 * @param mixed $value Value or object given to the listeners
 	 * @return mixed Modified value parameter
+	 * @throws \Aimeos\MShop\Plugin\Provider\Exception If one or more listeners reported errors
 	 */
 	protected function notify( string $action, $value = null )
 	{
-		if( isset( $this->listeners[$action] ) )
+		$errors = [];
+
+		foreach( $this->listeners[$action] ?? [] as $listener )
 		{
-			foreach( $this->listeners[$action] as $key => $listener ) {
+			try {
 				$value = $listener->update( $this, $action, $value );
+			} catch( \Aimeos\MShop\Plugin\Provider\Exception $e ) {
+				$errors[] = $e;
 			}
+		}
+
+		if( count( $errors ) === 1 ) {
+			throw reset( $errors );
+		}
+
+		if( !empty( $errors ) )
+		{
+			$msgs = map( $errors )->getMessage()->unique()->join( "\n" );
+			$codes = array_replace_recursive( ...map( $errors )->getErrorCodes()->all() );
+
+			throw new \Aimeos\MShop\Plugin\Provider\Exception( $msgs, 409, null, $codes );
 		}
 
 		return $value;
