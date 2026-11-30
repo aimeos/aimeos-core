@@ -87,9 +87,20 @@ class Coupon
 				continue;
 			}
 
+			$provider = $manager->getProvider( $item, $code );
+
+			// codes without rebate would be redeemed by the order too
+			if( $action === 'setOrder.before' && !$provider->isAvailable( $order ) )
+			{
+				$msg = $context->translate( 'mshop', 'The conditions of coupon "%1$s" are not met' );
+				$order->deleteCoupon( (string) $code );
+				$errors[] = sprintf( $msg, $code );
+				continue;
+			}
+
 			try
 			{
-				$manager->getProvider( $item, $code )->update( $order );
+				$provider->update( $order );
 			}
 			catch( \Aimeos\MShop\Plugin\Provider\Exception $e )
 			{

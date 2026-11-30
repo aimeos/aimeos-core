@@ -131,6 +131,56 @@ class BaseTest extends \PHPUnit\Framework\TestCase
 	}
 
 
+	public function testNotifyException()
+	{
+		$e = new \Aimeos\MShop\Plugin\Provider\Exception( 'error', 409, null, ['product' => [0 => 'stock.notenough']] );
+
+		$plugin1 = $this->createMock( \Aimeos\MShop\Plugin\Provider\Iface::class );
+		$plugin1->expects( $this->once() )->method( 'update' )->willThrowException( $e );
+		$plugin2 = $this->createMock( \Aimeos\MShop\Plugin\Provider\Iface::class );
+		$plugin2->expects( $this->once() )->method( 'update' )->willReturnArgument( 2 );
+
+		$this->object->attach( $plugin1, 'addCoupon.after' )->attach( $plugin2, 'addCoupon.after' );
+
+		try
+		{
+			$this->object->addCoupon( 'test' );
+			$this->fail( 'Plugin provider exception expected' );
+		}
+		catch( \Aimeos\MShop\Plugin\Provider\Exception $ex )
+		{
+			$this->assertSame( $e, $ex );
+		}
+
+		$this->assertEquals( ['test'], $this->object->getCoupons()->keys()->all() );
+	}
+
+
+	public function testNotifyExceptions()
+	{
+		$e1 = new \Aimeos\MShop\Plugin\Provider\Exception( 'error1', 409, null, ['product' => [0 => 'stock.notenough']] );
+		$e2 = new \Aimeos\MShop\Plugin\Provider\Exception( 'error2', 409, null, ['coupon' => ['test' => 'coupon.gone']] );
+
+		$plugin1 = $this->createMock( \Aimeos\MShop\Plugin\Provider\Iface::class );
+		$plugin1->expects( $this->once() )->method( 'update' )->willThrowException( $e1 );
+		$plugin2 = $this->createMock( \Aimeos\MShop\Plugin\Provider\Iface::class );
+		$plugin2->expects( $this->once() )->method( 'update' )->willThrowException( $e2 );
+
+		$this->object->attach( $plugin1, 'addCoupon.after' )->attach( $plugin2, 'addCoupon.after' );
+
+		try
+		{
+			$this->object->addCoupon( 'test' );
+			$this->fail( 'Plugin provider exception expected' );
+		}
+		catch( \Aimeos\MShop\Plugin\Provider\Exception $e )
+		{
+			$this->assertEquals( "error1\nerror2", $e->getMessage() );
+			$this->assertEquals( ['product' => [0 => 'stock.notenough'], 'coupon' => ['test' => 'coupon.gone']], $e->getErrorCodes() );
+		}
+	}
+
+
 	public function testAddProductAppend()
 	{
 		$this->object->setProducts( $this->products );

@@ -45,13 +45,46 @@ class CouponTest extends \PHPUnit\Framework\TestCase
 	}
 
 
+	public function testUpdateNotAvailable()
+	{
+		$this->order->addCoupon( 'OPQR' ); // minimum basket value isn't reached
+
+		$this->assertEquals( null, $this->object->update( $this->order, 'test' ) );
+		$this->assertEquals( ['OPQR'], $this->order->getCoupons()->keys()->all() );
+	}
+
+
+	public function testUpdateFinish()
+	{
+		$this->order->addProduct( $this->getOrderProduct() )->addCoupon( 'OPQR' );
+
+		$this->assertEquals( null, $this->object->update( $this->order, 'setOrder.before' ) );
+		$this->assertEquals( ['OPQR'], $this->order->getCoupons()->keys()->all() );
+	}
+
+
+	public function testUpdateFinishNotAvailable()
+	{
+		$this->order->addCoupon( 'OPQR' ); // minimum basket value isn't reached
+
+		try
+		{
+			$this->object->update( $this->order, 'setOrder.before' );
+			$this->fail( 'Plugin provider exception expected' );
+		}
+		catch( \Aimeos\MShop\Plugin\Provider\Exception $e )
+		{
+			$this->assertEquals( 409, $e->getCode() );
+			$this->assertStringContainsString( 'OPQR', $e->getMessage() );
+		}
+
+		$this->assertEquals( [], $this->order->getCoupons()->all() );
+	}
+
+
 	public function testUpdateProviderException()
 	{
-		$manager = \Aimeos\MShop::create( \TestHelper::context(), 'order/product' );
-		$filter = $manager->filter()->add( ['order.product.prodcode' => 'CNE', 'order.product.price' => '36.00'] );
-
-		$this->order->addProduct( $manager->search( $filter )->first( new \Exception( 'No order product' ) ) );
-		$this->order->addCoupon( 'STUV' )->addCoupon( '90AB' ); // unpaid voucher, percent rebate
+		$this->order->addProduct( $this->getOrderProduct() )->addCoupon( 'STUV' )->addCoupon( '90AB' ); // unpaid voucher, percent rebate
 
 		try
 		{
@@ -128,5 +161,19 @@ class CouponTest extends \PHPUnit\Framework\TestCase
 			$manager->delete( $item );
 			$codeManager->delete( $codeItem );
 		}
+	}
+
+
+	/**
+	 * Returns an order product whose value is above the minimum basket value of the test coupons
+	 *
+	 * @return \Aimeos\MShop\Order\Item\Product\Iface Order product item
+	 */
+	protected function getOrderProduct() : \Aimeos\MShop\Order\Item\Product\Iface
+	{
+		$manager = \Aimeos\MShop::create( \TestHelper::context(), 'order/product' );
+		$filter = $manager->filter()->add( ['order.product.prodcode' => 'CNE', 'order.product.price' => '36.00'] );
+
+		return $manager->search( $filter )->first( new \Exception( 'No order product' ) );
 	}
 }
