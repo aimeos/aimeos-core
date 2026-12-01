@@ -221,6 +221,15 @@ class Standard
 			'label' => 'Editor',
 			'public' => false,
 		),
+		'subscription:product:site' => array(
+			'code' => 'subscription:product:site',
+			'internalcode' => '( SELECT COUNT(mordpr_cs."id")
+				FROM "mshop_order_product" AS mordpr_cs
+				WHERE msub."ordprodid" = mordpr_cs."id" AND :site )',
+			'label' => 'Subscribed product is from the current site or its sub-sites',
+			'type' => 'int',
+			'public' => false,
+		),
 	);
 
 
@@ -348,7 +357,7 @@ class Standard
 	 * Creates a filter object.
 	 *
 	 * @param bool|null $default Add default criteria or NULL for relaxed default criteria
-	 * @param bool $site TRUE for adding site criteria to limit items by the site of related items
+	 * @param bool $site TRUE to limit subscriptions of parent sites to the ones for products of the current site tree
 	 * @return \Aimeos\Base\Criteria\Iface Returns the filter object
 	 */
 	public function filter( ?bool $default = false, bool $site = false ) : \Aimeos\Base\Criteria\Iface
@@ -357,8 +366,12 @@ class Standard
 
 		if( $site === true )
 		{
-			$level = \Aimeos\MShop\Locale\Manager\Base::SITE_ALL;
-			$search->add( $this->siteCondition( 'order.product.siteid', $level ) );
+			// subscriptions inherited from parent sites only if their products belong to the current site tree
+			$level = \Aimeos\MShop\Locale\Manager\Base::SITE_SUBTREE;
+			$search->add( $search->or( [
+				$this->siteCondition( 'subscription.siteid', $level ),
+				$search->compare( '>', 'subscription:product:site', 0 ),
+			] ) );
 		}
 
 		return $search;
@@ -645,7 +658,11 @@ class Standard
 		 */
 		$path = 'mshop/subscription/manager/submanagers';
 
-		$list = $this->getSearchAttributesBase( $this->searchConfig, $path, [], $withsub );
+		$config = $this->searchConfig;
+		$expr = $this->siteString( 'mordpr_cs."siteid"', \Aimeos\MShop\Locale\Manager\Base::SITE_SUBTREE );
+		$config['subscription:product:site']['internalcode'] = str_replace( ':site', $expr, $config['subscription:product:site']['internalcode'] );
+
+		$list = $this->getSearchAttributesBase( $config, $path, [], $withsub );
 		$list += \Aimeos\MShop::create( $this->context(), 'order' )->getSearchAttributes();
 
 		return $list;
