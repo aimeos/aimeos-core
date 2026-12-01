@@ -86,6 +86,16 @@ class StandardTest extends \PHPUnit\Framework\TestCase
 	}
 
 
+	public function testAggregateSumSite()
+	{
+		$search = $this->object->filter( false, true )->add( ['order.editor' => 'core'] );
+		$result = $this->object->aggregate( $search, 'order.cmonth', 'order.base.price', 'sum' );
+
+		$this->assertEquals( 1, count( $result ) );
+		$this->assertEquals( '3139.00', $result->first() );
+	}
+
+
 	public function testAggregateSumMultiple()
 	{
 		$cols = ['order.cmonth', 'order.statuspayment'];
@@ -370,6 +380,43 @@ class StandardTest extends \PHPUnit\Framework\TestCase
 	}
 
 
+	public function testCreateSearchSiteOwnOrder()
+	{
+		$baseManager = \Aimeos\MShop::create( $this->context, 'order/base' );
+		$base = $baseManager->save( $baseManager->create()->setComment( 'no products' ) );
+		$item = $this->object->save( $this->object->create()->setBaseId( $base->getId() ) );
+
+		try
+		{
+			$search = $this->object->filter( false, true )->add( ['order.id' => $item->getId()] );
+			$this->assertEquals( 1, count( $this->object->search( $search ) ) );
+
+			$this->setChildLocale();
+
+			$search = $this->object->filter( false, true )->add( ['order.id' => $item->getId()] );
+			$this->assertEquals( 0, count( $this->object->search( $search ) ) );
+		}
+		finally
+		{
+			$context = \TestHelper::context();
+			\Aimeos\MShop::create( $context, 'order' )->delete( $item->getId() );
+			\Aimeos\MShop::create( $context, 'order/base' )->delete( $base->getId() );
+		}
+	}
+
+
+	public function testCreateSearchSiteChild()
+	{
+		$search = $this->object->filter()->add( ['order.editor' => 'core'] );
+		$this->setChildLocale();
+
+		$this->assertEquals( 4, count( $this->object->search( $search ) ) );
+
+		$search = $this->object->filter( false, true )->add( ['order.editor' => 'core'] );
+		$this->assertEquals( 0, count( $this->object->search( $search ) ) );
+	}
+
+
 	public function testCreateSearchSite()
 	{
 		$result = $this->object->filter( false, true );
@@ -609,4 +656,21 @@ class StandardTest extends \PHPUnit\Framework\TestCase
 		$this->assertEqualsWithDelta( time() - 7200, strtotime( $this->object->unfinished() ), 1 );
 	}
 
+
+	/**
+	 * Uses a child site of "unittest" which inherits the items of its parent site like in marketplaces
+	 */
+	protected function setChildLocale()
+	{
+		$locale = $this->context->locale();
+		$siteid = $locale->getSiteId() . '99.';
+		$sites = [
+			\Aimeos\MShop\Locale\Manager\Base::SITE_ONE => $siteid,
+			\Aimeos\MShop\Locale\Manager\Base::SITE_PATH => [$locale->getSiteId(), $siteid],
+			\Aimeos\MShop\Locale\Manager\Base::SITE_SUBTREE => $siteid,
+		];
+
+		$values = ['locale.siteid' => $siteid] + $locale->toArray( true );
+		$this->context->setLocale( new \Aimeos\MShop\Locale\Item\Standard( $values, $locale->getSiteItem(), $sites ) );
+	}
 }

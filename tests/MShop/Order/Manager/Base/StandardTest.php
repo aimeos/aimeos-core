@@ -66,6 +66,16 @@ class StandardTest extends \PHPUnit\Framework\TestCase
 	}
 
 
+	public function testAggregateSumSite()
+	{
+		$search = $this->object->filter( false, true )->add( ['order.base.editor' => 'core', 'order.base.address.type' => 'payment'] );
+		$result = $this->object->aggregate( $search, 'order.base.address.email', 'order.base.price', 'sum' )->toArray();
+
+		$this->assertEquals( 1, count( $result ) );
+		$this->assertEquals( '3139.00', $result['test@example.com'] );
+	}
+
+
 	public function testClear()
 	{
 		$this->assertInstanceOf( \Aimeos\MShop\Common\Manager\Iface::class, $this->object->clear( [-1] ) );
@@ -210,6 +220,39 @@ class StandardTest extends \PHPUnit\Framework\TestCase
 		$list = $search->getConditions()->getExpressions();
 		$this->assertArrayHasKey( 0, $list );
 		$this->assertInstanceOf( \Aimeos\Base\Criteria\Expression\Combine\Iface::class, $list[0] );
+	}
+
+
+	public function testCreateSearchSiteOwnOrder()
+	{
+		$item = $this->object->save( $this->object->create()->setComment( 'no products' ) );
+
+		try
+		{
+			$search = $this->object->filter( false, true )->add( ['order.base.id' => $item->getId()] );
+			$this->assertEquals( 1, count( $this->object->search( $search ) ) );
+
+			$this->setChildLocale();
+
+			$search = $this->object->filter( false, true )->add( ['order.base.id' => $item->getId()] );
+			$this->assertEquals( 0, count( $this->object->search( $search ) ) );
+		}
+		finally
+		{
+			\Aimeos\MShop::create( \TestHelper::context(), 'order/base' )->delete( $item->getId() );
+		}
+	}
+
+
+	public function testCreateSearchSiteChild()
+	{
+		$search = $this->object->filter()->add( ['order.base.editor' => 'core'] );
+		$this->setChildLocale();
+
+		$this->assertEquals( 4, count( $this->object->search( $search ) ) );
+
+		$search = $this->object->filter( false, true )->add( ['order.base.editor' => 'core'] );
+		$this->assertEquals( 0, count( $this->object->search( $search ) ) );
 	}
 
 
@@ -844,5 +887,23 @@ class StandardTest extends \PHPUnit\Framework\TestCase
 		] );
 
 		return $this->object->search( $search )->first( new \RuntimeException( 'No order found' ) );
+	}
+
+
+	/**
+	 * Uses a child site of "unittest" which inherits the items of its parent site like in marketplaces
+	 */
+	protected function setChildLocale()
+	{
+		$locale = $this->context->locale();
+		$siteid = $locale->getSiteId() . '99.';
+		$sites = [
+			\Aimeos\MShop\Locale\Manager\Base::SITE_ONE => $siteid,
+			\Aimeos\MShop\Locale\Manager\Base::SITE_PATH => [$locale->getSiteId(), $siteid],
+			\Aimeos\MShop\Locale\Manager\Base::SITE_SUBTREE => $siteid,
+		];
+
+		$values = ['locale.siteid' => $siteid] + $locale->toArray( true );
+		$this->context->setLocale( new \Aimeos\MShop\Locale\Item\Standard( $values, $locale->getSiteItem(), $sites ) );
 	}
 }
