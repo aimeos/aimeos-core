@@ -165,6 +165,17 @@ class BaseTest extends \PHPUnit\Framework\TestCase
 	}
 
 
+	public function testRefundPrice()
+	{
+		$item = \Aimeos\MShop::create( $this->context, 'order' )->create();
+		$price = \Aimeos\MShop::create( $this->context, 'price' )->create();
+
+		$this->mock->expects( $this->once() )->method( 'refund' )->with( $item, $price );
+
+		$this->object->refund( $item, $price );
+	}
+
+
 	public function testRepay()
 	{
 		$item = \Aimeos\MShop::create( $this->context, 'order' )->create();

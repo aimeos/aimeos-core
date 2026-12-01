@@ -332,6 +332,13 @@ class PayPalExpress
 		$values['TRANSACTIONID'] = $tid;
 		$values['INVOICEID'] = $order->getId();
 
+		if( $price !== null )
+		{
+			$values['REFUNDTYPE'] = 'Partial';
+			$values['CURRENCYCODE'] = $price->getCurrencyId();
+			$values['AMT'] = $this->getAmount( $price );
+		}
+
 		$urlQuery = http_build_query( $values, '', '&' );
 		$response = $this->send( $this->apiendpoint, 'POST', $urlQuery );
 		$rvals = $this->checkResponse( (string) $order->getId(), $response, __METHOD__ );

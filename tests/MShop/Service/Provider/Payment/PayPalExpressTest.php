@@ -359,6 +359,24 @@ class PayPalExpressTest extends \PHPUnit\Framework\TestCase
 	}
 
 
+	public function testRefundPartial()
+	{
+		$price = \Aimeos\MShop::create( $this->context, 'price' )->create()
+			->setValue( '10.00' )->setCosts( '2.50' )->setCurrencyId( 'EUR' );
+
+		$this->object->expects( $this->once() )->method( 'send' )
+			->with( $this->anything(), 'POST', $this->callback( function( $query ) {
+				parse_str( $query, $values );
+				return $values['REFUNDTYPE'] === 'Partial' && $values['AMT'] === '12.50' && $values['CURRENCYCODE'] === 'EUR';
+			} ) )
+			->willReturn( 'REFUNDTRANSACTIONID=88888888&TOTALREFUNDAMT=12.50&CURRENCYCODE=EUR&ACK=Success&VERSION=87.0&BUILD=3136725' );
+
+		$this->object->refund( $this->order, $price );
+
+		$this->assertEquals( \Aimeos\MShop\Order\Item\Base::PAY_REFUND, $this->order->getStatusPayment() );
+	}
+
+
 	public function testCapture()
 	{
 		$this->object->expects( $this->once() )->method( 'send' )->willReturn( 'AUTHORIZATIONID=112233&TRANSACTIONID=111111111&PARENTTRANSACTIONID=12212AD&TRANSACTIONTYPE=express-checkout&AMT=22.30&FEEAMT=3.33&PAYMENTSTATUS=Completed&PENDINGREASON=None&CORRELATIONID=1234567890&ACK=Success&VERSION=87.0&BUILD=3136725' );
