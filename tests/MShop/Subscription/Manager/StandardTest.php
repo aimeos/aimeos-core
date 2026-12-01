@@ -155,6 +155,23 @@ class StandardTest extends \PHPUnit\Framework\TestCase
 	}
 
 
+	public function testFilterSiteSearch()
+	{
+		$search = $this->object->filter( false, true )->add( 'subscription.editor', '==', 'core' );
+		$this->assertEquals( 2, count( $this->object->search( $search ) ) );
+		$this->assertEquals( 2, array_sum( $this->object->aggregate( $search, 'subscription.status' )->toArray() ) );
+
+		$this->setChildLocale();
+		$this->context->config()->set( 'mshop/subscription/manager/sitemode', \Aimeos\MShop\Locale\Manager\Base::SITE_ALL );
+
+		$search = $this->object->filter()->add( 'subscription.editor', '==', 'core' );
+		$this->assertEquals( 2, count( $this->object->search( $search ) ) );
+
+		$search = $this->object->filter( false, true )->add( 'subscription.editor', '==', 'core' );
+		$this->assertEquals( 0, count( $this->object->search( $search ) ) );
+	}
+
+
 	public function testSearch()
 	{
 		$search = $this->object->filter();
@@ -219,5 +236,23 @@ class StandardTest extends \PHPUnit\Framework\TestCase
 	{
 		$this->expectException( \LogicException::class );
 		$this->object->getSubManager( 'unknown' );
+	}
+
+
+	/**
+	 * Uses a child site of "unittest" which inherits the items of its parent site like in marketplaces
+	 */
+	protected function setChildLocale() : void
+	{
+		$locale = $this->context->locale();
+		$siteid = $locale->getSiteId() . '99.';
+		$sites = [
+			\Aimeos\MShop\Locale\Manager\Base::SITE_ONE => $siteid,
+			\Aimeos\MShop\Locale\Manager\Base::SITE_PATH => [$locale->getSiteId(), $siteid],
+			\Aimeos\MShop\Locale\Manager\Base::SITE_SUBTREE => $siteid,
+		];
+
+		$values = ['locale.siteid' => $siteid] + $locale->toArray( true );
+		$this->context->setLocale( new \Aimeos\MShop\Locale\Item\Standard( $values, $locale->getSiteItem(), $sites ) );
 	}
 }
