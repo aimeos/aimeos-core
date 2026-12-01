@@ -250,7 +250,7 @@ class Standard extends Base
 	 * Creates a search critera object
 	 *
 	 * @param bool|null $default Add default criteria or NULL for relaxed default criteria
-	 * @param bool $site TRUE to add site criteria to show orders with available products only
+	 * @param bool $site TRUE to limit orders of parent sites to the ones containing products of the current site tree
 	 * @return \Aimeos\Base\Criteria\Iface New search criteria object
 	 */
 	public function filter( ?bool $default = false, bool $site = false ) : \Aimeos\Base\Criteria\Iface
@@ -263,8 +263,12 @@ class Standard extends Base
 
 		if( $site === true )
 		{
+			// orders inherited from parent sites only if they contain products of the current site tree
 			$level = \Aimeos\MShop\Locale\Manager\Base::SITE_SUBTREE;
-			$search->add( $this->siteCondition( 'order.product.siteid', $level ) );
+			$search->add( $search->or( [
+				$this->siteCondition( 'order.siteid', $level ),
+				$search->compare( '>', 'order:product:site', 0 ),
+			] ) );
 		}
 
 		return $search;
@@ -338,6 +342,7 @@ class Standard extends Base
 		$level = \Aimeos\MShop\Locale\Manager\Base::SITE_ALL;
 		$level = $this->context()->config()->get( 'mshop/order/manager/sitemode', $level );
 		$expr = $this->siteString( 'mordst_cs."siteid"', (int) $level );
+		$subtree = $this->siteString( 'mordpr_cs."siteid"', \Aimeos\MShop\Locale\Manager\Base::SITE_SUBTREE );
 
 		return array_replace( parent::getSearchAttributes( $withsub ), $this->createAttributes( [
 			'order.sitecode' => [
@@ -400,6 +405,15 @@ class Standard extends Base
 					WHERE mord."id" = mordst_cs."parentid" AND ' . $expr . '
 					AND mordst_cs."type" = $1 AND mordst_cs."value" IN ( $2 ) )',
 				'label' => 'Number of order status items, parameter(<type>,<value>)',
+				'type' => 'int',
+				'public' => false,
+			],
+			'order:product:site' => [
+				'code' => 'order:product:site',
+				'internalcode' => '( SELECT COUNT(mordpr_cs."id")
+					FROM "mshop_order_product" AS mordpr_cs
+					WHERE mord."id" = mordpr_cs."parentid" AND ' . $subtree . ' )',
+				'label' => 'Number of ordered products from the current site and its sub-sites',
 				'type' => 'int',
 				'public' => false,
 			],
