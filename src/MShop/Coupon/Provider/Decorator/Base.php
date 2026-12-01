@@ -99,6 +99,21 @@ abstract class Base
 
 
 	/**
+	 * Tests if the coupon can still be redeemed by the order
+	 *
+	 * Called while the coupon code is locked before the order is stored, so
+	 * concurrent orders can't redeem more than the coupon code allows.
+	 *
+	 * @param \Aimeos\MShop\Order\Item\Iface $order Basic order of the customer
+	 * @return bool True if coupon can be redeemed, false if not
+	 */
+	public function isRedeemable( \Aimeos\MShop\Order\Item\Iface $order ) : bool
+	{
+		return $this->provider->isRedeemable( $order );
+	}
+
+
+	/**
 	 * Injects the reference of the outmost object
 	 *
 	 * @param \Aimeos\MShop\Coupon\Provider\Iface $object Reference to the outmost provider or decorator

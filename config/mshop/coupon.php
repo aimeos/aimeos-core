@@ -16,6 +16,13 @@ return [
 					WHERE :cond AND "code" = ? AND ( "count" IS NULL OR "count" + ? >= 0 )
 				'
 			],
+			'lock' => [
+				'ansi' => '
+					UPDATE "mshop_coupon_code"
+					SET "count" = "count"
+					WHERE :cond
+				'
+			],
 		],
 		'submanagers' => [
 			'code' => 'code'

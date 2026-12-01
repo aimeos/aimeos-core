@@ -30,4 +30,13 @@ interface Iface
 	 * @throws \Aimeos\MShop\Coupon\Exception If coupon model couldn't be found
 	 */
 	public function getProvider( \Aimeos\MShop\Coupon\Item\Iface $item, string $code ) : \Aimeos\MShop\Coupon\Provider\Iface;
+
+	/**
+	 * Locks the coupon codes of the order and tests if they can still be redeemed
+	 *
+	 * @param \Aimeos\MShop\Order\Item\Iface $order Order which will be stored
+	 * @return static Manager object for chaining method calls
+	 * @throws \Aimeos\MShop\Plugin\Provider\Exception If a coupon code can't be redeemed any more
+	 */
+	public function reserve( \Aimeos\MShop\Order\Item\Iface $order ) : static;
 }

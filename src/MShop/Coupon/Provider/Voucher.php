@@ -58,6 +58,30 @@ class Voucher
 
 
 	/**
+	 * Tests if the remaining voucher credit still covers the rebate of the order
+	 *
+	 * @param \Aimeos\MShop\Order\Item\Iface $order Basic order of the customer
+	 * @return bool True if voucher can be redeemed, false if not
+	 */
+	public function isRedeemable( \Aimeos\MShop\Order\Item\Iface $order ) : bool
+	{
+		try {
+			$credit = $this->credit( $order );
+		} catch( \Aimeos\MShop\Coupon\Exception $e ) {
+			return false;
+		}
+
+		$rebate = 0;
+
+		foreach( $order->getCoupons()->get( $this->getCode(), [] ) as $product ) {
+			$rebate += $product->getPrice()->getRebate(); // @phpstan-ignore assignOp.invalid
+		}
+
+		return $rebate < $credit + 0.005 && parent::isRedeemable( $order );
+	}
+
+
+	/**
 	 * Updates the result of a coupon to the order base instance.
 	 *
 	 * @param \Aimeos\MShop\Order\Item\Iface $order Basic order of the customer
@@ -74,20 +98,9 @@ class Voucher
 			throw new \Aimeos\MShop\Coupon\Exception( $msg );
 		}
 
-		$manager = \Aimeos\MShop::create( $this->context(), 'coupon/code' );
-		$orderProductId = $manager->find( $this->getCode() )->getRef();
-
 		try
 		{
-			$status = [\Aimeos\MShop\Order\Item\Base::PAY_AUTHORIZED, \Aimeos\MShop\Order\Item\Base::PAY_RECEIVED];
-			$this->checkVoucher( (string) $orderProductId, $status );
-
-			$orderProduct = $this->getOrderProductItem( (string) $orderProductId, (string) $order->getPrice()->getCurrencyId() );
-			$value = $orderProduct->getPrice()->getValue() + $orderProduct->getPrice()->getRebate(); // @phpstan-ignore binaryOp.invalid
-			$usedRebate = $this->getUsedRebate( $this->getCode(), $order->getId() );
-			$rebate = $value - $usedRebate;
-
-			if( $rebate <= 0 )
+			if( ( $rebate = $this->credit( $order ) ) <= 0 )
 			{
 				$msg = $context->translate( 'mshop', 'No more credit available for voucher "%1$s"' );
 				throw new \Aimeos\MShop\Coupon\Exception( sprintf( $msg, $this->getCode() ) );
@@ -105,6 +118,29 @@ class Voucher
 
 		$order->setCoupon( $this->getCode(), $orderProducts );
 		return $this;
+	}
+
+
+	/**
+	 * Returns the remaining credit of the voucher which isn't used by other orders
+	 *
+	 * @param \Aimeos\MShop\Order\Item\Iface $order Basic order of the customer
+	 * @return float Remaining credit of the voucher
+	 * @throws \Aimeos\MShop\Coupon\Exception If voucher isn't paid or bought in a different currency
+	 */
+	protected function credit( \Aimeos\MShop\Order\Item\Iface $order ) : float
+	{
+		$manager = \Aimeos\MShop::create( $this->context(), 'coupon/code' );
+		$orderProductId = (string) $manager->find( $this->getCode() )->getRef();
+
+		$status = [\Aimeos\MShop\Order\Item\Base::PAY_AUTHORIZED, \Aimeos\MShop\Order\Item\Base::PAY_RECEIVED];
+		$this->checkVoucher( $orderProductId, $status );
+
+		$currencyId = (string) $order->getPrice()->getCurrencyId();
+		$price = $this->getOrderProductItem( $orderProductId, $currencyId )->getPrice();
+		$value = $price->getValue() + $price->getRebate(); // @phpstan-ignore binaryOp.invalid
+
+		return $value - $this->getUsedRebate( $this->getCode(), $order->getId() );
 	}
 
 

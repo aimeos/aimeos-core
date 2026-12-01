@@ -81,6 +81,54 @@ abstract class Base
 
 
 	/**
+	 * Locks the coupon codes of the order and tests if they can still be redeemed
+	 *
+	 * Concurrent requests redeeming the same codes must wait until the order is
+	 * stored, so they can't exceed the code count or the voucher credit. Call it
+	 * first in the transaction storing the order and commit the transaction of
+	 * the coupon manager after the order has been committed.
+	 *
+	 * @param \Aimeos\MShop\Order\Item\Iface $order Order which will be stored
+	 * @return static Manager object for chaining method calls
+	 * @throws \Aimeos\MShop\Plugin\Provider\Exception If a coupon code can't be redeemed any more
+	 */
+	public function reserve( \Aimeos\MShop\Order\Item\Iface $order ) : static
+	{
+		$codes = $order->getCoupons()->keys()->map( fn( $code ) => (string) $code )->all();
+
+		if( empty( $codes ) ) {
+			return $this;
+		}
+
+		$context = $this->context();
+		$codeManager = \Aimeos\MShop::create( $context, 'coupon/code' );
+
+		// must be first so the checks see orders committed by concurrent requests
+		$codeManager->lock( $codes );
+
+		foreach( $codes as $code )
+		{
+			$filter = $this->object()->filter( true )
+				->add( 'coupon.code.code', '==', $code )
+				->add( $codeManager->filter( true )->getConditions() )
+				->slice( 0, 1 );
+
+			$item = $this->object()->search( $filter )->first();
+			$provider = $item ? $this->object()->getProvider( $item, $code ) : null;
+
+			if( !$provider || !$codeManager->available( $code, $order->getId() )
+				|| !$provider->isAvailable( $order ) || !$provider->isRedeemable( $order )
+			) {
+				$msg = $context->translate( 'mshop', 'Coupon "%1$s" is not available any more' );
+				throw new \Aimeos\MShop\Plugin\Provider\Exception( sprintf( $msg, $code ), 409 );
+			}
+		}
+
+		return $this;
+	}
+
+
+	/**
 	 * Wraps the named coupon decorators around the coupon provider.
 	 *
 	 * @param \Aimeos\MShop\Coupon\Item\Iface $item Coupon item object

@@ -132,33 +132,7 @@ class Coupon
 	 */
 	protected function available( string $code, \Aimeos\MShop\Order\Item\Iface $order ) : bool
 	{
-		$context = $this->context();
-		$codeManager = \Aimeos\MShop::create( $context, 'coupon/code' );
-
-		$filter = $codeManager->filter()->add( 'coupon.code.code', '==', $code )->slice( 0, 1 );
-
-		if( ( $count = $codeManager->search( $filter )->first()?->getCount() ) === null ) {
-			return true;
-		}
-
-		$manager = \Aimeos\MShop::create( $context, 'order' );
-		$total = 0;
-
-		$search = $manager->filter()->slice( 0, 1 );
-		$expr = [
-			$search->compare( '==', 'order.coupon.code', $code ),
-			$search->compare( '==', 'order.statuspayment', \Aimeos\MShop\Order\Item\Base::PAY_UNFINISHED ),
-			$search->compare( '>=', 'order.ctime', $manager->unfinished() ),
-		];
-
-		if( ( $id = $order->getId() ) !== null ) {
-			$expr[] = $search->compare( '!=', 'order.id', $id );
-		}
-
-		// @phpstan-ignore argument.type
-		$manager->search( $search->add( $search->and( $expr ) ), [], $total );
-
-		return $count > $total;
+		return \Aimeos\MShop::create( $this->context(), 'coupon/code' )->available( $code, $order->getId() );
 	}
 
 }

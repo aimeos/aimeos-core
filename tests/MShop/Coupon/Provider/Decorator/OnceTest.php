@@ -35,6 +35,16 @@ class OnceTest extends \PHPUnit\Framework\TestCase
 	}
 
 
+	public function testIsRedeemable()
+	{
+		$provider = new \Aimeos\MShop\Coupon\Provider\None( $this->context, $this->couponItem, 'ABCD' );
+		$object = new \Aimeos\MShop\Coupon\Provider\Decorator\Once( $provider, $this->context, $this->couponItem, 'ABCD' );
+		$object->setObject( $object );
+
+		$this->assertTrue( $object->isRedeemable( $this->orderBase ) );
+	}
+
+
 	public function testIsAvailable()
 	{
 		$provider = new \Aimeos\MShop\Coupon\Provider\None( $this->context, $this->couponItem, 'ABCD' );

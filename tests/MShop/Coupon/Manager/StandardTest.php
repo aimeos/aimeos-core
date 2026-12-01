@@ -173,6 +173,68 @@ class StandardTest extends \PHPUnit\Framework\TestCase
 	}
 
 
+	public function testReserve()
+	{
+		$context = \TestHelper::context();
+		$product = \Aimeos\MShop::create( $context, 'order/product' )->create()->setProductCode( 'CNE' );
+		$product->getPrice()->setCurrencyId( 'EUR' )->setValue( '20.00' );
+
+		$order = \Aimeos\MShop::create( $context, 'order' )->create()->off()
+			->addProduct( $product )->setCoupon( 'OPQR', [] );
+
+		$this->object->begin();
+		$result = $this->object->reserve( $order );
+		$this->object->commit();
+
+		$this->assertInstanceOf( \Aimeos\MShop\Coupon\Manager\Iface::class, $result );
+	}
+
+
+	public function testReserveEmpty()
+	{
+		$order = \Aimeos\MShop::create( \TestHelper::context(), 'order' )->create()->off();
+
+		$this->assertInstanceOf( \Aimeos\MShop\Coupon\Manager\Iface::class, $this->object->reserve( $order ) );
+	}
+
+
+	public function testReserveUnavailable()
+	{
+		$order = \Aimeos\MShop::create( \TestHelper::context(), 'order' )->create()->off()->setCoupon( '5678', [] );
+
+		$this->object->begin();
+
+		try
+		{
+			$this->expectException( \Aimeos\MShop\Plugin\Provider\Exception::class );
+			$this->expectExceptionMessage( '5678' );
+			$this->object->reserve( $order );
+		}
+		finally
+		{
+			$this->object->rollback();
+		}
+	}
+
+
+	public function testReserveConditions()
+	{
+		$order = \Aimeos\MShop::create( \TestHelper::context(), 'order' )->create()->off()->setCoupon( 'OPQR', [] );
+
+		$this->object->begin();
+
+		try
+		{
+			$this->expectException( \Aimeos\MShop\Plugin\Provider\Exception::class );
+			$this->object->reserve( $order );
+		}
+		finally
+		{
+			$this->object->rollback();
+		}
+	}
+
+
 	public function testFilter()
 	{
 		$search = $this->object->filter();

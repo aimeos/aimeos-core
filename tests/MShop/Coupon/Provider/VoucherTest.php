@@ -35,6 +35,32 @@ class VoucherTest extends \PHPUnit\Framework\TestCase
 	}
 
 
+	public function testIsRedeemable()
+	{
+		$this->assertTrue( $this->getVoucherMock( 26.0 )->isRedeemable( $this->order ) );
+	}
+
+
+	public function testIsRedeemableNoCredit()
+	{
+		$this->assertFalse( $this->getVoucherMock( 27.0 )->isRedeemable( $this->order ) );
+	}
+
+
+	public function testIsRedeemableNotPaid()
+	{
+		$object = $this->getMockBuilder( \Aimeos\MShop\Coupon\Provider\Voucher::class )
+			->setConstructorArgs( [$this->context, $this->couponItem, '90AB'] )
+			->onlyMethods( ['checkVoucher'] )
+			->getMock();
+
+		$object->expects( $this->once() )->method( 'checkVoucher' )
+			->willThrowException( new \Aimeos\MShop\Coupon\Exception( 'test' ) );
+
+		$this->assertFalse( $object->isRedeemable( $this->order ) );
+	}
+
+
 	public function testUpdate()
 	{
 		$this->order->addProduct( $this->getOrderProduct() );
@@ -203,6 +229,30 @@ class VoucherTest extends \PHPUnit\Framework\TestCase
 		$class = new \ReflectionClass( \Aimeos\MShop\Coupon\Provider\Voucher::class );
 		$method = $class->getMethod( $name );
 		return $method;
+	}
+
+
+	protected function getVoucherMock( float $used )
+	{
+		$manager = \Aimeos\MShop::create( $this->context, 'order/product' );
+
+		$orderProduct = $manager->create();
+		$orderProduct->getPrice()->setCurrencyId( 'EUR' )->setValue( '100.00' );
+
+		$rebateProduct = $manager->create()->setProductCode( 'U:MD' );
+		$rebateProduct->getPrice()->setCurrencyId( 'EUR' )->setValue( '-74.00' )->setRebate( '74.00' );
+
+		$this->order->setCoupon( '90AB', [$rebateProduct] );
+
+		$object = $this->getMockBuilder( \Aimeos\MShop\Coupon\Provider\Voucher::class )
+			->setConstructorArgs( [$this->context, $this->couponItem, '90AB'] )
+			->onlyMethods( ['checkVoucher', 'getOrderProductItem', 'getUsedRebate'] )
+			->getMock();
+
+		$object->expects( $this->once() )->method( 'getOrderProductItem' )->willReturn( $orderProduct );
+		$object->expects( $this->once() )->method( 'getUsedRebate' )->willReturn( $used );
+
+		return $object;
 	}
 
 

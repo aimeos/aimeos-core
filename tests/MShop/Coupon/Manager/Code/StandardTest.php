@@ -253,6 +253,47 @@ class StandardTest extends \PHPUnit\Framework\TestCase
 	}
 
 
+	public function testLock()
+	{
+		$codeItem = $this->object->find( 'OPQR' );
+
+		$this->object->begin();
+		$this->object->lock( ['OPQR'] );
+		$this->object->commit();
+
+		$actual = $this->object->get( $codeItem->getId() );
+
+		$this->assertEquals( $codeItem->getCount(), $actual->getCount() );
+		$this->assertEquals( $codeItem->getTimeModified(), $actual->getTimeModified() );
+	}
+
+
+	public function testAvailable()
+	{
+		$this->assertTrue( $this->object->available( 'OPQR' ) );
+		$this->assertTrue( $this->object->available( 'invalid' ) );
+	}
+
+
+	public function testAvailableExceeded()
+	{
+		$codeItem = $this->object->find( 'OPQR' );
+		$this->object->save( $codeItem->setCount( 0 ) );
+
+		try {
+			$this->assertFalse( $this->object->available( 'OPQR' ) );
+		} finally {
+			$this->object->save( $codeItem->setCount( 2000000 ) );
+		}
+	}
+
+
+	public function testLockEmpty()
+	{
+		$this->assertInstanceOf( \Aimeos\MShop\Coupon\Manager\Code\Iface::class, $this->object->lock( [] ) );
+	}
+
+
 	public function testGetSubManager()
 	{
 		$this->expectException( \LogicException::class );

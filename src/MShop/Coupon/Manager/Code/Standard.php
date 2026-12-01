@@ -69,6 +69,47 @@ class Standard
 
 
 	/**
+	 * Tests if the coupon code count isn't exhausted by unfinished orders
+	 *
+	 * The coupon code counts are only decreased after the payment has been
+	 * confirmed. Thus, recently stored but unfinished orders are subtracted from
+	 * the count to prevent redeeming the same code in several orders before the
+	 * first one is confirmed.
+	 *
+	 * @param string $code Unique code of a coupon
+	 * @param string|null $orderId ID of the current order which is excluded
+	 * @return bool TRUE if the code can still be redeemed, FALSE if not
+	 */
+	public function available( string $code, ?string $orderId = null ) : bool
+	{
+		$filter = $this->object()->filter()->add( 'coupon.code.code', '==', $code )->slice( 0, 1 );
+
+		if( ( $count = $this->object()->search( $filter )->first()?->getCount() ) === null ) {
+			return true;
+		}
+
+		$manager = \Aimeos\MShop::create( $this->context(), 'order' );
+		$total = 0;
+
+		$search = $manager->filter()->slice( 0, 1 );
+		$expr = [
+			$search->compare( '==', 'order.coupon.code', $code ),
+			$search->compare( '==', 'order.statuspayment', \Aimeos\MShop\Order\Item\Base::PAY_UNFINISHED ),
+			$search->compare( '>=', 'order.ctime', $manager->unfinished() ),
+		];
+
+		if( $orderId !== null ) {
+			$expr[] = $search->compare( '!=', 'order.id', $orderId );
+		}
+
+		// @phpstan-ignore argument.type
+		$manager->search( $search->add( $search->and( $expr ) ), [], $total );
+
+		return $count > $total;
+	}
+
+
+	/**
 	 * Decreases the counter of the coupon code.
 	 *
 	 * @param string $code Unique code of a coupon
@@ -239,6 +280,69 @@ class Standard
 		}
 
 		$result->finish();
+
+		return $this;
+	}
+
+
+	/**
+	 * Locks the coupon codes until the running transaction is committed or rolled back
+	 *
+	 * Concurrent transactions locking the same codes have to wait until the lock is
+	 * released. This serializes e.g. checking the code redemptions and storing the
+	 * order. Lock the codes before reading anything else in the transaction, so the
+	 * following queries see the data committed by the transaction holding the lock.
+	 *
+	 * @param string[] $codes List of unique coupon codes
+	 * @return static Manager object for chaining method calls
+	 */
+	public function lock( array $codes ) : static
+	{
+		if( empty( $codes ) ) {
+			return $this;
+		}
+
+		$context = $this->context();
+		$level = \Aimeos\MShop\Locale\Manager\Base::SITE_PATH;
+
+		$search = $this->object()->filter();
+		$search->setConditions( $search->and( [
+			$search->compare( '==', 'coupon.code.siteid', $context->locale()->getSites( $level ) ),
+			$search->compare( '==', 'coupon.code.code', array_values( $codes ) ),
+		] ) );
+
+		$translations = ['coupon.code.siteid' => '"siteid"', 'coupon.code.code' => '"code"'];
+		$types = [
+			'coupon.code.siteid' => \Aimeos\Base\Criteria\SQL::type( 'string' ),
+			'coupon.code.code' => \Aimeos\Base\Criteria\SQL::type( 'string' ),
+		];
+		$conditions = $search->getConditionSource( $types, $translations );
+
+		/** mshop/coupon/manager/code/lock/mysql
+		 * Locks the coupon code records matched by the given codes
+		 *
+		 * @see mshop/coupon/manager/code/lock/ansi
+		 */
+
+		/** mshop/coupon/manager/code/lock/ansi
+		 * Locks the coupon code records matched by the given codes
+		 *
+		 * The records are locked until the running transaction is committed or
+		 * rolled back, so concurrent transactions locking the same records have
+		 * to wait. The statement must not change any value of the records.
+		 *
+		 * The coupon codes must be from one of the sites that are configured
+		 * via the context item. If the current site is part of a tree of
+		 * sites, the codes inherited from the parent sites are locked too.
+		 *
+		 * @param string SQL statement for locking coupon code records
+		 * @since 2026.10
+		 * @see mshop/coupon/manager/code/counter/ansi
+		 */
+		$path = 'mshop/coupon/manager/code/lock';
+		$sql = str_replace( ':cond', (string) $conditions, (string) $this->getSqlConfig( $path ) );
+
+		$context->db( $this->getResourceName() )->create( $sql )->execute()->finish();
 
 		return $this;
 	}
