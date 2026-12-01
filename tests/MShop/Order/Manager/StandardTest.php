@@ -86,6 +86,16 @@ class StandardTest extends \PHPUnit\Framework\TestCase
 	}
 
 
+	public function testAggregateSumSite()
+	{
+		$search = $this->object->filter( false, true )->add( ['order.editor' => 'core'] );
+		$result = $this->object->aggregate( $search, 'order.cmonth', 'order.price', 'sum' );
+
+		$this->assertEquals( 1, count( $result ) );
+		$this->assertEquals( '3139.00', $result->first() );
+	}
+
+
 	public function testAggregateSumMultiple()
 	{
 		$cols = ['order.cmonth', 'order.statuspayment'];
@@ -421,6 +431,39 @@ class StandardTest extends \PHPUnit\Framework\TestCase
 		$list = $search->getConditions()->getExpressions();
 		$this->assertArrayHasKey( 0, $list );
 		$this->assertInstanceOf( \Aimeos\Base\Criteria\Expression\Combine\Iface::class, $list[0] );
+	}
+
+
+	public function testFilterSiteOwnOrder()
+	{
+		$item = $this->object->save( $this->object->create()->off()->setComment( 'no products' ) );
+
+		try
+		{
+			$search = $this->object->filter( false, true )->add( ['order.id' => $item->getId()] );
+			$this->assertEquals( 1, count( $this->object->search( $search ) ) );
+
+			$this->setChildLocale();
+
+			$search = $this->object->filter( false, true )->add( ['order.id' => $item->getId()] );
+			$this->assertEquals( 0, count( $this->object->search( $search ) ) );
+		}
+		finally
+		{
+			\Aimeos\MShop::create( \TestHelper::context(), 'order' )->delete( $item->getId() );
+		}
+	}
+
+
+	public function testFilterSiteChild()
+	{
+		$search = $this->object->filter()->add( ['order.editor' => 'core'] );
+		$this->setChildLocale();
+
+		$this->assertEquals( 4, count( $this->object->search( $search ) ) );
+
+		$search = $this->object->filter( false, true )->add( ['order.editor' => 'core'] );
+		$this->assertEquals( 0, count( $this->object->search( $search ) ) );
 	}
 
 
@@ -972,5 +1015,23 @@ class StandardTest extends \PHPUnit\Framework\TestCase
 		] );
 
 		return $this->object->search( $search )->first( new \RuntimeException( 'No order found' ) );
+	}
+
+
+	/**
+	 * Uses a child site of "unittest" which inherits the items of its parent site like in marketplaces
+	 */
+	protected function setChildLocale() : void
+	{
+		$locale = $this->context->locale();
+		$siteid = $locale->getSiteId() . '99.';
+		$sites = [
+			\Aimeos\MShop\Locale\Manager\Base::SITE_ONE => $siteid,
+			\Aimeos\MShop\Locale\Manager\Base::SITE_PATH => [$locale->getSiteId(), $siteid],
+			\Aimeos\MShop\Locale\Manager\Base::SITE_SUBTREE => $siteid,
+		];
+
+		$values = ['locale.siteid' => $siteid] + $locale->toArray( true );
+		$this->context->setLocale( new \Aimeos\MShop\Locale\Item\Standard( $values, $locale->getSiteItem(), $sites ) );
 	}
 }
