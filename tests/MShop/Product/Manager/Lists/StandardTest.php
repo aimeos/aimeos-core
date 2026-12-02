@@ -222,6 +222,40 @@ class StandardTest extends \PHPUnit\Framework\TestCase
 	}
 
 
+	public function testSearchRefParent()
+	{
+		$catalogManager = \Aimeos\MShop::create( $this->context, 'catalog' );
+		$catItem = $catalogManager->find( 'cafe' );
+		$prodId = \Aimeos\MShop::create( $this->context, 'product' )->find( 'CNE' )->getId();
+
+		$listManager = $catalogManager->getSubManager( 'lists' );
+		$listItem = $listManager->save( $listManager->create()->setParentId( $catItem->getId() )
+			->setDomain( 'product' )->setType( 'promotion' )->setRefId( $prodId ) );
+
+		try
+		{
+			$search = $this->object->filter()->add( [
+				'product.lists.domain' => 'catalog',
+				'product.lists.refid' => $catItem->getId(),
+			] );
+			$results = $this->object->search( $search, ['catalog', 'product', 'text'] );
+		}
+		finally
+		{
+			$listManager->delete( $listItem );
+		}
+
+		$this->assertGreaterThan( 0, count( $results ) );
+
+		foreach( $results as $item )
+		{
+			$this->assertNotNull( $item->getRefItem() );
+			$this->assertEquals( 0, count( $item->getRefItem()->getListItems( 'product' ) ) );
+			$this->assertGreaterThan( 0, count( $item->getRefItem()->getListItems( 'text' ) ) );
+		}
+	}
+
+
 	public function testType()
 	{
 		$this->assertEquals( ['product', 'lists'], array_values( $this->object->type() ) );
