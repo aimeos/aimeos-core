@@ -153,7 +153,11 @@ abstract class Base
 		}
 
 		$refItemMap = [];
+		$parent = $this->domain();
 		$refIdMap = $items->groupBy( $this->prefix() . 'domain' );
+
+		// referenced items don't fetch their list items of the parent domain, e.g. categories all their products
+		$refs = array_filter( $ref, fn( $val, $key ) => $key !== $parent && $val !== $parent, ARRAY_FILTER_USE_BOTH );
 
 		foreach( $refIdMap as $domain => $list )
 		{
@@ -167,7 +171,7 @@ abstract class Base
 			$search = $manager->filter()->slice( 0, count( $list ) )
 				->add( [$key => map( $list )->getRefId()] );
 
-			$refItemMap[$domain] = $manager->search( $search, $ref );
+			$refItemMap[$domain] = $manager->search( $search, $domain !== $parent ? $refs : $ref );
 		}
 
 		foreach( $items as $listItem )
