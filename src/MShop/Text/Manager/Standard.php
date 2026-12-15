@@ -32,6 +32,7 @@ class Standard
 		$locale = $this->context()->locale();
 
 		$values['.languageid'] = $locale->getLanguageId();
+		$values['.markdown'] = $this->markdownTypes();
 		$values['text.siteid'] = $values['text.siteid'] ?? $locale->getSiteId();
 
 		if( isset( $values['text.content'] ) ) {
@@ -156,9 +157,9 @@ class Standard
 		 * converted to HTML when it's displayed. Raw HTML within the Markdown
 		 * text is escaped at output, so the content isn't sanitized when saved.
 		 *
-		 * Existing HTML content of these text types is converted to Markdown
-		 * by the setup tasks, which requires the "league/html-to-markdown"
-		 * package.
+		 * Existing HTML content of these text types can be converted to Markdown
+		 * once by the "text/markdown" job controller, which requires the
+		 * "league/html-to-markdown" package.
 		 *
 		 * @param array List of text type codes
 		 * @since 2026.10
@@ -178,10 +179,6 @@ class Standard
 	 */
 	protected function sanitize( string $content, string $type ) : string
 	{
-		if( in_array( $type, $this->markdownTypes(), true ) ) {
-			return $content;
-		}
-
 		/** mshop/text/manager/sanitize/excludes
 		 * Additional text types whose content is validated by their owning extension.
 		 *
@@ -191,11 +188,13 @@ class Standard
 		 */
 		$excludes = (array) $this->context()->config()->get( 'mshop/text/manager/sanitize/excludes', [] );
 
-		if( in_array( $type, $excludes, true ) ) {
+		if( in_array( $type, array_merge( $this->markdownTypes(), $excludes ), true ) ) {
 			return $content;
 		}
 
-		return str_contains( $content, '<' ) ? trim( \Aimeos\Sanitizer\Sane::html( $content ) ) : $content;
+		// only text which might contain tags is sanitized so plain text like "a < b & c" stays unchanged,
+		// the check is loose on purpose because incomplete or unknown tags like an unclosed "<img" are dangerous too
+		return preg_match( '#<[a-z/!?]#i', $content ) ? trim( \Aimeos\Sanitizer\Sane::html( $content ) ) : $content;
 	}
 
 

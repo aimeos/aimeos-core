@@ -141,6 +141,41 @@ class StandardTest extends \PHPUnit\Framework\TestCase
 	}
 
 
+	public function testIsMarkdown()
+	{
+		$this->assertFalse( $this->object->isMarkdown() );
+		$this->assertTrue( $this->object->set( '.markdown', ['name'] )->isMarkdown() );
+	}
+
+
+	public function testToHtml()
+	{
+		$this->object->setContent( "**A** & <b>\nB" );
+		$this->assertEquals( "**A** &amp; &lt;b&gt;<br>\nB", $this->object->toHtml() );
+	}
+
+
+	public function testToHtmlMarkdown()
+	{
+		$this->object->set( '.markdown', ['name'] )->setContent( "**A** & <b>" );
+		$this->assertEquals( '<p><strong>A</strong> &amp; &lt;b&gt;</p>', $this->object->toHtml() );
+	}
+
+
+	public function testToText()
+	{
+		$this->object->setContent( "<p>A &amp; B</p>\n<p>**C**</p>" );
+		$this->assertEquals( 'A & B **C**', $this->object->toText() );
+	}
+
+
+	public function testToTextMarkdown()
+	{
+		$this->object->set( '.markdown', ['name'] )->setContent( "# A & B\n\n**C** <b>" );
+		$this->assertEquals( 'A & B C <b>', $this->object->toText() );
+	}
+
+
 	public function testSetContentUtf8Invalid()
 	{
 		$this->object->setContent( chr( 0x96 ) . 'укгезәөшөхзәхөшк2049һһлдябчсячмииюсит.июбҗрарэ' );

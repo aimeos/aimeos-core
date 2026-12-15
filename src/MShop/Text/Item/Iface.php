@@ -66,4 +66,29 @@ interface Iface
 	 * @return static Text item for chaining method calls
 	 */
 	public function setLabel( ?string $label ) : static;
+
+	/**
+	 * Tests if the content of the text item is formatted using Markdown
+	 *
+	 * @return bool TRUE if the content is Markdown, FALSE if it's plain text
+	 */
+	public function isMarkdown() : bool;
+
+	/**
+	 * Returns the content as HTML which is safe for output
+	 *
+	 * Markdown is converted to HTML with raw HTML escaped while plain text is escaped completely.
+	 *
+	 * @return string HTML content
+	 */
+	public function toHtml() : string;
+
+	/**
+	 * Returns the content as plain text without formatting, e.g. for search indexes or meta tags
+	 *
+	 * The returned text isn't encoded and must be escaped depending on the output.
+	 *
+	 * @return string Plain text content
+	 */
+	public function toText() : string;
 }

@@ -19,6 +19,14 @@ class MarkdownTest extends \PHPUnit\Framework\TestCase
 	}
 
 
+	public function testFromHtmlNoBlocks()
+	{
+		$html = "First <strong>line</strong>\nsecond line\n\nNext paragraph";
+
+		$this->assertSame( "First **line**  \nsecond line\n\nNext paragraph", Markdown::fromHtml( $html ) );
+	}
+
+
 	public function testFromHtmlRemovesUnsafe()
 	{
 		$html = '<div class="x" onclick="alert(1)">Text</div><script>alert(2)</script><iframe src="https://example.com"></iframe>';
@@ -53,7 +61,7 @@ class MarkdownTest extends \PHPUnit\Framework\TestCase
 
 	public function testHasHtmlMarkdown()
 	{
-		$this->assertFalse( Markdown::hasHtml( '**Bold** a < b <https://aimeos.org> <me@example.com>' ) );
+		$this->assertFalse( Markdown::hasHtml( '**Bold** a < b <https://aimeos.org> <me@example.com> size <XL>' ) );
 	}
 
 
@@ -93,6 +101,23 @@ class MarkdownTest extends \PHPUnit\Framework\TestCase
 	}
 
 
+	public function testConverter()
+	{
+		$converter = Markdown::converter();
+		$custom = new \League\CommonMark\CommonMarkConverter( ['html_input' => 'strip'] );
+
+		try
+		{
+			$this->assertSame( $custom, Markdown::converter( $custom ) );
+			$this->assertSame( '<p>Text</p>', Markdown::html( 'Text<b>' ) );
+		}
+		finally
+		{
+			Markdown::converter( $converter );
+		}
+	}
+
+
 	public function testText()
 	{
 		$text = "# Title\n\n**Bold** [link](https://aimeos.org) a < b &amp; c\n\n| A | B |\n|---|---|\n| 1 | 2 |";
@@ -101,8 +126,14 @@ class MarkdownTest extends \PHPUnit\Framework\TestCase
 	}
 
 
-	public function testTextRemovesTags()
+	public function testTextRawHtml()
 	{
-		$this->assertSame( 'Text alert(1)', Markdown::text( 'Text <script>alert(1)</script>' ) );
+		$this->assertSame( 'Text a <b> c', Markdown::text( 'Text a <b> c' ) );
+	}
+
+
+	public function testStrip()
+	{
+		$this->assertSame( 'A & B C <b>', Markdown::strip( "<p>A &amp; B</p><p><strong>C</strong>\n&lt;b&gt;</p>" ) );
 	}
 }

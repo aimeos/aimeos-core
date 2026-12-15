@@ -27,7 +27,7 @@
 		"ext-zip": "*",
 		"aimeos/aimeos-base": "dev-master",
 		"aimeos/sanitizer": "~0.4",
-		"league/commonmark": "^2.8",
+		"league/commonmark": "^2.10.9",
 		"aimeos/upscheme": "~1.0",
 		"aimeos/macro": "~1.0",
 		"aimeos/map": "~4.0",

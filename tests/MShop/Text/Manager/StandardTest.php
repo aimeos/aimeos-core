@@ -70,6 +70,34 @@ class StandardTest extends \PHPUnit\Framework\TestCase
 	}
 
 
+	public function testCreateMarkdown()
+	{
+		$this->assertTrue( $this->object->create( ['text.type' => 'long'] )->isMarkdown() );
+		$this->assertFalse( $this->object->create( ['text.type' => 'name'] )->isMarkdown() );
+	}
+
+
+	public function testCreatePlainTextNotSanitized()
+	{
+		$content = 'a < b & c <5';
+		$item = $this->object->create( ['text.type' => 'name', 'text.content' => $content] );
+
+		$this->assertSame( $content, $item->getContent() );
+	}
+
+
+	public function testCreateSanitizesIncompleteTags()
+	{
+		$list = ['Text <img src=x onerror=alert(1)' => 'Text <img src="x">', 'Text <!-- comment' => 'Text'];
+
+		foreach( $list as $content => $expected )
+		{
+			$item = $this->object->create( ['text.type' => 'name', 'text.content' => $content] );
+			$this->assertSame( $expected, $item->getContent(), $content );
+		}
+	}
+
+
 	public function testCreateMarkdownConfiguredTypes()
 	{
 		$config = $this->context->config();
@@ -105,15 +133,25 @@ class StandardTest extends \PHPUnit\Framework\TestCase
 
 	public function testCreatePreservesConfiguredExcludedText()
 	{
-		$this->context->config()->set( 'mshop/text/manager/sanitize/excludes', ['custom'] );
-		$manager = new Standard( $this->context );
-		$content = '<iframe src="https://example.org/embed"></iframe>';
-		$item = $manager->create( ['text.type' => 'custom', 'text.content' => $content] );
-		$this->assertSame( $content, $item->getContent() );
+		$config = $this->context->config();
+		$excludes = $config->get( 'mshop/text/manager/sanitize/excludes' );
 
-		$this->context->config()->set( 'mshop/text/manager/sanitize/excludes', [] );
-		$item = $manager->create( ['text.type' => 'custom', 'text.content' => $content] );
-		$this->assertSame( '', $item->getContent() );
+		try
+		{
+			$config->set( 'mshop/text/manager/sanitize/excludes', ['custom'] );
+			$manager = new Standard( $this->context );
+			$content = '<iframe src="https://example.org/embed"></iframe>';
+			$item = $manager->create( ['text.type' => 'custom', 'text.content' => $content] );
+			$this->assertSame( $content, $item->getContent() );
+
+			$config->set( 'mshop/text/manager/sanitize/excludes', [] );
+			$item = $manager->create( ['text.type' => 'custom', 'text.content' => $content] );
+			$this->assertSame( '', $item->getContent() );
+		}
+		finally
+		{
+			$config->set( 'mshop/text/manager/sanitize/excludes', $excludes );
+		}
 	}
 
 

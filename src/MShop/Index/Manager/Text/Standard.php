@@ -759,8 +759,9 @@ class Standard
 				$texts[$langId]['content'][] = $product->getName();
 			}
 
+			// stripping tags is enough for Markdown because tokenizers ignore its formatting characters
 			foreach( $product->getRefItems( 'text', $types ) as $text ) {
-				$texts[$text->getLanguageId() ?? '']['content'][] = \Aimeos\MShop\Text\Markdown::text( $text->getContent() );
+				$texts[$text->getLanguageId() ?? '']['content'][] = \Aimeos\MShop\Text\Markdown::strip( $text->getContent() );
 			}
 
 			foreach( $this->getLanguageIds() as $langId )

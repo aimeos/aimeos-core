@@ -172,6 +172,47 @@ class Standard
 
 
 	/**
+	 * Tests if the content of the text item is formatted using Markdown
+	 *
+	 * @return bool TRUE if the content is Markdown, FALSE if it's plain text
+	 */
+	public function isMarkdown() : bool
+	{
+		return in_array( $this->getType(), (array) $this->get( '.markdown', [] ), true );
+	}
+
+
+	/**
+	 * Returns the content as HTML which is safe for output
+	 *
+	 * Markdown is converted to HTML with raw HTML escaped while plain text is escaped completely.
+	 *
+	 * @return string HTML content
+	 */
+	public function toHtml() : string
+	{
+		return $this->isMarkdown()
+			? \Aimeos\MShop\Text\Markdown::html( $this->getContent() )
+			: nl2br( htmlspecialchars( $this->getContent(), ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8' ), false );
+	}
+
+
+	/**
+	 * Returns the content as plain text without formatting, e.g. for search indexes or meta tags
+	 *
+	 * The returned text isn't encoded and must be escaped depending on the output.
+	 *
+	 * @return string Plain text content
+	 */
+	public function toText() : string
+	{
+		return $this->isMarkdown()
+			? \Aimeos\MShop\Text\Markdown::text( $this->getContent() )
+			: \Aimeos\MShop\Text\Markdown::strip( $this->getContent() );
+	}
+
+
+	/**
 	 * Sets the item values from the given array and removes that entries from the list
 	 *
 	 * @param array &$list Associative list of item keys and their values
