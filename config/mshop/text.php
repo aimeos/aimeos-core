@@ -8,6 +8,12 @@
 
 return [
 	'manager' => [
+		'markdown' => [
+			'types' => [
+				'short' => 'short',
+				'long' => 'long',
+			]
+		],
 		'decorators' => [
 			'global' => [
 				'Lists' => 'Lists',

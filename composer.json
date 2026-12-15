@@ -27,6 +27,7 @@
 		"ext-zip": "*",
 		"aimeos/aimeos-base": "dev-master",
 		"aimeos/sanitizer": "~0.4",
+		"league/commonmark": "^2.8",
 		"aimeos/upscheme": "~1.0",
 		"aimeos/macro": "~1.0",
 		"aimeos/map": "~4.0",
@@ -41,7 +42,11 @@
 		"squizlabs/php_codesniffer": "~3.0",
 		"phpunit/phpunit": "~10.0||~11.0||~12.0",
 		"phing/phing": "~3.0",
-		"phpstan/phpstan": "^2.1"
+		"phpstan/phpstan": "^2.1",
+		"league/html-to-markdown": "^5.1"
+	},
+	"suggest": {
+		"league/html-to-markdown": "Required for migrating existing HTML texts to Markdown"
 	},
 	"autoload": {
 		"psr-4": {

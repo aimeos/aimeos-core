@@ -703,7 +703,7 @@ return [
 					'product.lists.datestart' => '2010-01-01 00:00:00', 'product.lists.dateend' => '2098-01-01 00:00:00',
 					'text.languageid' => 'de', 'text.type' => 'long', 'text.domain' => 'product',
 					'text.label' => 'cne_long_desc', 'text.content' => 'Dieser kurze Kaffee mit seinem reichen Geschmack,
-						delikaten Aroma und feinen Schaum ist das ultimative Getränk für jede Tageszeit.<br>
+						delikaten Aroma und feinen Schaum ist das ultimative Getränk für jede Tageszeit.
 						Erhältlich in Packungen mit 16 T-DISCs (Hypermärkte) oder 8 T-DISCs (Supermärkte).'
 				], [
 					'product.lists.type' => 'default', 'product.lists.position' => 3,

@@ -58,12 +58,36 @@ class StandardTest extends \PHPUnit\Framework\TestCase
 	}
 
 
-	public function testCreateSanitizesRichText()
+	public function testCreateMarkdownNotSanitized()
 	{
-		$content = '<p onclick="alert(1)">Safe</p><script>alert(2)</script>';
-		$item = $this->object->create( ['text.type' => 'long', 'text.content' => $content] );
+		$content = "**Bold** <https://aimeos.org> `<p>` a < b <script>alert(1)</script>";
 
-		$this->assertSame( '<p>Safe</p>', $item->getContent() );
+		foreach( ['short', 'long'] as $type )
+		{
+			$item = $this->object->create( ['text.type' => $type, 'text.content' => $content] );
+			$this->assertSame( $content, $item->getContent(), $type );
+		}
+	}
+
+
+	public function testCreateMarkdownConfiguredTypes()
+	{
+		$config = $this->context->config();
+		$types = $config->get( 'mshop/text/manager/markdown/types' );
+		$config->set( 'mshop/text/manager/markdown/types', ['custom'] );
+
+		try
+		{
+			$manager = new Standard( $this->context );
+			$content = '<p onclick="alert(1)">Safe</p>';
+
+			$this->assertSame( $content, $manager->create( ['text.type' => 'custom', 'text.content' => $content] )->getContent() );
+			$this->assertSame( '<p>Safe</p>', $manager->create( ['text.type' => 'long', 'text.content' => $content] )->getContent() );
+		}
+		finally
+		{
+			$config->set( 'mshop/text/manager/markdown/types', $types );
+		}
 	}
 
 
@@ -95,7 +119,7 @@ class StandardTest extends \PHPUnit\Framework\TestCase
 
 	public function testSaveUnmodifiedNotWritten()
 	{
-		$item = $this->object->save( $this->object->create()->setType( 'long' )->setDomain( 'product' )
+		$item = $this->object->save( $this->object->create()->setType( 'name' )->setDomain( 'product' )
 			->setLabel( 'Sanitizer test' )->setContent( '<p>Safe</p>' ) );
 
 		try
@@ -118,7 +142,7 @@ class StandardTest extends \PHPUnit\Framework\TestCase
 	public function testSaveSanitizesRichText()
 	{
 		$item = $this->object->create()
-			->setType( 'long' )
+			->setType( 'name' )
 			->setDomain( 'product' )
 			->setLabel( 'Sanitizer test' )
 			->setContent( '<p onmouseover="alert(1)">Safe</p><iframe src="https://example.com"></iframe>' );

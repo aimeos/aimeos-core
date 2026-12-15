@@ -143,7 +143,34 @@ class Standard
 
 
 	/**
-	 * Sanitizes text unless explicitly excluded by configuration.
+	 * Returns the text types whose content is stored as Markdown
+	 *
+	 * @return array List of text type codes
+	 */
+	protected function markdownTypes() : array
+	{
+		/** mshop/text/manager/markdown/types
+		 * Text types whose content is stored as Markdown
+		 *
+		 * The content of these text types is formatted using Markdown and
+		 * converted to HTML when it's displayed. Raw HTML within the Markdown
+		 * text is escaped at output, so the content isn't sanitized when saved.
+		 *
+		 * Existing HTML content of these text types is converted to Markdown
+		 * by the setup tasks, which requires the "league/html-to-markdown"
+		 * package.
+		 *
+		 * @param array List of text type codes
+		 * @since 2026.10
+		 * @category Developer
+		 * @see mshop/text/manager/sanitize/excludes
+		 */
+		return (array) $this->context()->config()->get( 'mshop/text/manager/markdown/types', [] );
+	}
+
+
+	/**
+	 * Sanitizes text unless it's Markdown or explicitly excluded by configuration.
 	 *
 	 * @param string $content Text content
 	 * @param string $type Text type
@@ -151,6 +178,10 @@ class Standard
 	 */
 	protected function sanitize( string $content, string $type ) : string
 	{
+		if( in_array( $type, $this->markdownTypes(), true ) ) {
+			return $content;
+		}
+
 		/** mshop/text/manager/sanitize/excludes
 		 * Additional text types whose content is validated by their owning extension.
 		 *

@@ -760,7 +760,7 @@ class Standard
 			}
 
 			foreach( $product->getRefItems( 'text', $types ) as $text ) {
-				$texts[$text->getLanguageId() ?? '']['content'][] = $text->getContent();
+				$texts[$text->getLanguageId() ?? '']['content'][] = \Aimeos\MShop\Text\Markdown::text( $text->getContent() );
 			}
 
 			foreach( $this->getLanguageIds() as $langId )

@@ -62,14 +62,14 @@ return [
 		'text' => [
 			[
 				'text.label' => 'Best seller kurz',
-				'text.content' => '<p>Große Auswahl an TOP Sellern<br /><strong>BESTE Preise garantiert</strong></p>',
+				'text.content' => "Große Auswahl an TOP Sellern  \n**BESTE Preise garantiert**",
 				'text.type' => 'short', 'text.languageid' => 'de', 'text.status' => 1,
 				'catalog.list.type' => 'default', 'catalog.list.position' => 1, 'catalog.list.config' => [],
 				'catalog.list.start' => null, 'catalog.list.end' => null, 'catalog.list.status' => 1
 			],
 			[
 				'text.label' => 'Best seller short',
-				'text.content' => '<p>LARGE selection of TOP sellers<br /><strong>BEST prices guaranteed</strong></p>',
+				'text.content' => "LARGE selection of TOP sellers  \n**BEST prices guaranteed**",
 				'text.type' => 'short', 'text.languageid' => 'en', 'text.status' => 1,
 				'catalog.list.type' => 'default', 'catalog.list.position' => 2, 'catalog.list.config' => [],
 				'catalog.list.start' => null, 'catalog.list.end' => null, 'catalog.list.status' => 1
@@ -137,14 +137,14 @@ return [
 		'text' => [
 			[
 				'text.label' => 'New arrivals kurz',
-				'text.content' => '<p><strong>Sommer 2025</strong></p><p>Neue Collection eingetroffen</p>',
+				'text.content' => "**Sommer 2025**\n\nNeue Collection eingetroffen",
 				'text.type' => 'short', 'text.languageid' => 'de', 'text.status' => 1,
 				'catalog.list.type' => 'default', 'catalog.list.position' => 1, 'catalog.list.config' => [],
 				'catalog.list.start' => null, 'catalog.list.end' => null, 'catalog.list.status' => 1
 			],
 			[
 				'text.label' => 'New arrivals short',
-				'text.content' => '<p><strong>Summer 2025</strong></p><p>New collection available</p>',
+				'text.content' => "**Summer 2025**\n\nNew collection available",
 				'text.type' => 'short', 'text.languageid' => 'en', 'text.status' => 1,
 				'catalog.list.type' => 'default', 'catalog.list.position' => 2, 'catalog.list.config' => [],
 				'catalog.list.start' => null, 'catalog.list.end' => null, 'catalog.list.status' => 1
@@ -176,14 +176,14 @@ return [
 		'text' => [
 			[
 				'text.label' => 'Hot deals kurz',
-				'text.content' => '<p>Bis zu <strong>30%</strong> Rabatt<br />auf ausgewählte Stücke</p>',
+				'text.content' => "Bis zu **30%** Rabatt  \nauf ausgewählte Stücke",
 				'text.type' => 'short', 'text.languageid' => 'de', 'text.status' => 1,
 				'catalog.list.type' => 'default', 'catalog.list.position' => 1, 'catalog.list.config' => [],
 				'catalog.list.start' => null, 'catalog.list.end' => null, 'catalog.list.status' => 1
 			],
 			[
 				'text.label' => 'Hot deals short',
-				'text.content' => '<p>Up to <strong>30%</strong> discount<br />on selected items</p>',
+				'text.content' => "Up to **30%** discount  \non selected items",
 				'text.type' => 'short', 'text.languageid' => 'en', 'text.status' => 1,
 				'catalog.list.type' => 'default', 'catalog.list.position' => 2, 'catalog.list.config' => [],
 				'catalog.list.start' => null, 'catalog.list.end' => null, 'catalog.list.status' => 1
