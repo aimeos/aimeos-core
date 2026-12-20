@@ -55,7 +55,7 @@ class PayPalExpressTest extends \PHPUnit\Framework\TestCase
 
 		$this->orderMock = $this->getMockBuilder( \Aimeos\MShop\Order\Manager\Standard::class )
 			->setConstructorArgs( array( $this->context ) )
-			->onlyMethods( ['save', 'type'] )
+			->onlyMethods( ['get', 'save', 'type'] )
 			->getMock();
 
 		$this->orderMock->method( 'type' )->willReturn( ['order'] );
@@ -281,42 +281,51 @@ class PayPalExpressTest extends \PHPUnit\Framework\TestCase
 
 	public function testUpdatePush()
 	{
-		//IPN Call
-		$price = $this->order->getPrice();
-		$amount = $price->getValue() + $price->getCosts();
-
 		$params = array(
-			'residence_country' => 'US',
 			'receiver_email' => 'selling2@metaways.de',
-			'address_city' => 'San+Jose',
-			'first_name' => 'John',
 			'payment_status' => 'Completed',
 			'invoice' => $this->order->getId(),
 			'txn_id' => '111111111',
-			'payment_amount' => $amount
+			'mc_gross' => '0.01',
+			'mc_currency' => 'JPY',
 		);
 
 		$request = $this->getMockBuilder( \Psr\Http\Message\ServerRequestInterface::class )->getMock();
 		$response = $this->getMockBuilder( \Psr\Http\Message\ResponseInterface::class )->getMock();
 
-		$request->expects( $this->once() )->method( 'getQueryParams' )->willReturn( $params );
-		$response->expects( $this->once() )->method( 'withStatus' )
-			->willReturn( $response )
-			->with( $this->equalTo( 200 ) );
+		$request->expects( $this->once() )->method( 'getParsedBody' )->willReturn( $params );
+		$request->expects( $this->once() )->method( 'getBody' )->willReturn( $this->stream( http_build_query( $params ) ) );
+		$response->expects( $this->once() )->method( 'withStatus' )->with( $this->equalTo( 200 ) )->willReturn( $response );
 
-		$cmpFcn = function( $subject ) {
-			$attrs = $subject->getService( 'payment', 0 )->getAttributeItems();
-			$attrs = $attrs->col( 'order.service.attribute.value', 'order.service.attribute.code' );
-			return $subject->getStatusPayment() === \Aimeos\MShop\Order\Item\Base::PAY_RECEIVED
-				&& $attrs['TRANSACTIONID'] === '111111111'
-				&& $attrs['111111111'] === 'Completed';
-		};
+		$this->orderMock->method( 'get' )->willReturn( $this->order );
+		$this->orderMock->expects( $this->once() )->method( 'save' )->with( $this->callback( function( $subject ) {
+			return $subject->getStatusPayment() === \Aimeos\MShop\Order\Item\Base::PAY_REFUND;
+		} ) );
 
-		$this->orderMock->expects( $this->once() )->method( 'save' )->with( $this->callback( $cmpFcn ) );
-		$this->object->expects( $this->once() )->method( 'send' )->willReturn( 'VERIFIED' );
+		// the status is taken from the PayPal API response for the stored transaction, not from the notification
+		$this->object->expects( $this->exactly( 2 ) )->method( 'send' )->willReturnCallback( function( $url, $method, $payload ) use ( $params ) {
+			return str_contains( $payload, 'GetTransactionDetails' ) && str_contains( $payload, 'TRANSACTIONID=111111111' )
+				? 'TRANSACTIONID=111111111&AMT=22.50&CURRENCYCODE=EUR&PAYMENTSTATUS=Refunded&ACK=Success&VERSION=87.0'
+				: ( $payload === 'cmd=_notify-validate&' . http_build_query( $params ) ? 'VERIFIED' : 'INVALID' );
+		} );
 
 		$result = $this->object->updatePush( $request, $response );
 		$this->assertInstanceOf( \Psr\Http\Message\ResponseInterface::class, $result );
+	}
+
+
+	public function testUpdatePushInvalid()
+	{
+		$request = $this->getMockBuilder( \Psr\Http\Message\ServerRequestInterface::class )->getMock();
+		$response = $this->getMockBuilder( \Psr\Http\Message\ResponseInterface::class )->getMock();
+
+		$request->expects( $this->once() )->method( 'getParsedBody' )->willReturn( ['invoice' => $this->order->getId()] );
+		$request->expects( $this->once() )->method( 'getBody' )->willReturn( $this->stream( 'invoice=' . $this->order->getId() ) );
+		$response->expects( $this->once() )->method( 'withStatus' )->with( $this->equalTo( 400 ) )->willReturn( $response );
+		$this->object->expects( $this->once() )->method( 'send' )->willReturn( 'INVALID' );
+		$this->orderMock->expects( $this->never() )->method( 'save' );
+
+		$this->object->updatePush( $request, $response );
 	}
 
 
@@ -325,7 +334,7 @@ class PayPalExpressTest extends \PHPUnit\Framework\TestCase
 		$request = $this->getMockBuilder( \Psr\Http\Message\ServerRequestInterface::class )->getMock();
 		$response = $this->getMockBuilder( \Psr\Http\Message\ResponseInterface::class )->getMock();
 
-		$request->expects( $this->once() )->method( 'getQueryParams' )->willReturn( ['txn_id' => '111111111'] );
+		$request->expects( $this->once() )->method( 'getParsedBody' )->willReturn( ['txn_id' => '111111111'] );
 		$response->expects( $this->once() )->method( 'withStatus' )->with( $this->equalTo( 400 ) )->willReturn( $response );
 		$this->object->expects( $this->never() )->method( 'send' );
 
@@ -493,5 +502,14 @@ class PayPalExpressTest extends \PHPUnit\Framework\TestCase
 		$method->invokeArgs( $this->object, array( $this->order, array( 'PAYMENTSTATUS' => 'Invalid' ) ) );
 
 		$this->assertEquals( \Aimeos\MShop\Order\Item\Base::PAY_RECEIVED, $this->order->getStatusPayment() );
+	}
+
+
+	protected function stream( string $content ) : \Psr\Http\Message\StreamInterface
+	{
+		$stream = $this->getMockBuilder( \Psr\Http\Message\StreamInterface::class )->getMock();
+		$stream->method( '__toString' )->willReturn( $content );
+
+		return $stream;
 	}
 }

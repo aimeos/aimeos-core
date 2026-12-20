@@ -387,50 +387,27 @@ class PayPalExpress
 	public function updatePush( \Psr\Http\Message\ServerRequestInterface $request,
 		\Psr\Http\Message\ResponseInterface $response ) : \Psr\Http\Message\ResponseInterface
 	{
-		$params = $request->getQueryParams();
+		$params = (array) $request->getParsedBody();
 
 		// check before contacting PayPal to avoid outgoing requests for incomplete notifications
-		foreach( ['txn_id', 'invoice', 'payment_status', 'receiver_email', 'payment_amount'] as $name )
-		{
-			if( !isset( $params[$name] ) ) {
-				return $response->withStatus( 400, sprintf( 'PayPal Express: Parameter "%1$s" is missing', $name ) );
-			}
+		if( !isset( $params['invoice'] ) ) {
+			return $response->withStatus( 400, 'PayPal Express: Parameter "invoice" is missing' );
 		}
 
-		$urlQuery = http_build_query( $params, '', '&' );
-
-		//validation
-		$result = $this->send( (string) $this->getConfigValue( array( 'paypalexpress.url-validate' ) ), 'POST', $urlQuery );
+		// PayPal only verifies the unaltered message prefixed by the validation command
+		$body = 'cmd=_notify-validate&' . $request->getBody();
+		$result = $this->send( (string) $this->getConfigValue( array( 'paypalexpress.url-validate' ) ), 'POST', $body );
 
 		if( $result !== 'VERIFIED' ) {
-			return $response->withStatus( 400, sprintf( 'PayPal Express: Invalid request "%1$s"', $urlQuery ) );
+			return $response->withStatus( 400, 'PayPal Express: Invalid request' );
 		}
-
 
 		$manager = \Aimeos\MShop::create( $this->context(), 'order' );
 		// @phpstan-ignore argument.type
 		$order = $manager->get( $params['invoice'], ['order/base', 'order/service'] );
 
-		$type = \Aimeos\MShop\Order\Item\Service\Base::TYPE_PAYMENT;
-		// @phpstan-ignore argument.type
-		$serviceItem = $this->getBasketService( $order, $type, $this->getServiceItem()->getCode() );
-
-		// @phpstan-ignore argument.type
-		$this->checkIPN( $order, $params );
-
-		$status = array( 'PAYMENTSTATUS' => $params['payment_status'] );
-
-		if( isset( $params['pending_reason'] ) ) {
-			$status['PENDINGREASON'] = $params['pending_reason'];
-		}
-
-		// @phpstan-ignore argument.type
-		$serviceItem->addAttributeItems( $this->attributes( ['TRANSACTIONID' => $params['txn_id']], 'tx' ) )
-			// @phpstan-ignore argument.type
-			->addAttributeItems( $this->attributes( [(string) $params['txn_id'] => $params['payment_status']], 'paypal/txn' ) );
-
-		// @phpstan-ignore argument.type
-		$this->save( $this->setStatusPayment( $order, $status ) );
+		// use the notification as trigger only and fetch the status of the stored transaction from PayPal
+		$this->save( $this->query( $order ) );
 
 		return $response->withStatus( 200 );
 	}
@@ -556,50 +533,6 @@ class PayPalExpress
 		}
 
 		return $rvals;
-	}
-
-
-	/**
-	 * Checks if IPN message from paypal is valid.
-	 *
-	 * @param \Aimeos\MShop\Order\Item\Iface $basket Order base item
-	 * @param array $params List of parameters
-	 * @return \Aimeos\MShop\Service\Provider\Payment\Iface Same object for fluent interface
-	 */
-	protected function checkIPN( \Aimeos\MShop\Order\Item\Iface $basket,
-		array $params ) : \Aimeos\MShop\Service\Provider\Payment\Iface
-	{
-		$attrManager = \Aimeos\MShop::create( $this->context(), 'order/service/attribute' );
-
-		if( $this->getConfigValue( array( 'paypalexpress.AccountEmail' ) ) !== $params['receiver_email'] )
-		{
-			$msg = $this->context()->translate( 'mshop', 'PayPal Express: Wrong receiver email "%1$s"' );
-			throw new \Aimeos\MShop\Service\Exception( sprintf( (string) $msg, (string) $params['receiver_email'] ) );
-		}
-
-		$price = $basket->getPrice();
-
-		if( $this->getAmount( $price ) != $params['payment_amount'] )
-		{
-			$msg = $this->context()->translate( 'mshop', 'PayPal Express: Wrong payment amount "%1$s" for order ID "%2$s"' );
-			throw new \Aimeos\MShop\Service\Exception( sprintf( (string) $msg, (string) $params['payment_amount'], (string) $params['invoice'] ) );
-		}
-
-		$search = $attrManager->filter();
-		$expr = array(
-			$search->compare( '==', 'order.service.attribute.code', $params['txn_id'] ),
-			$search->compare( '==', 'order.service.attribute.value', $params['payment_status'] ),
-		);
-
-		$search->setConditions( $search->and( $expr ) );
-
-		if( !$attrManager->search( $search )->isEmpty() )
-		{
-			$msg = $this->context()->translate( 'mshop', 'PayPal Express: Duplicate transaction with ID "%1$s" and status "%2$s"' );
-			throw new \Aimeos\MShop\Service\Exception( sprintf( (string) $msg, (string) $params['txn_id'], (string) $params['txn_status'] ) );
-		}
-
-		return $this;
 	}
 
 
