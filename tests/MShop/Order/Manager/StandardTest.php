@@ -870,6 +870,95 @@ class StandardTest extends \PHPUnit\Framework\TestCase
 	}
 
 
+	public function testSaveAddressForeignId()
+	{
+		$item = $this->getOrderItem();
+
+		$owner = $this->object->save( $this->getBasket( $item->getId(), ['order/address'], true ) );
+		$other = $this->object->save( $this->getBasket( $item->getId(), [], true ) );
+		$address = $this->object->get( $owner->getId(), ['order/address'] )->getAddress( 'payment' )[0];
+
+		$data = [
+			'order.address.id' => $address->getId(),
+			'order.address.parentid' => $other->getId(),
+			'order.address.firstname' => 'unittest-other',
+		];
+		$other->addAddress( $this->object->createAddress()->fromArray( $data, true ), 'payment' );
+		$this->object->save( $other );
+
+		$ownerAddr = $this->object->get( $owner->getId(), ['order/address'] )->getAddress( 'payment' )[0];
+		$otherAddr = $this->object->get( $other->getId(), ['order/address'] )->getAddress( 'payment' )[0];
+
+		$this->object->delete( [$owner->getId(), $other->getId()] );
+
+		$this->assertEquals( $address->getId(), $ownerAddr->getId() );
+		$this->assertEquals( $address->getFirstname(), $ownerAddr->getFirstname() );
+		$this->assertNotEquals( $address->getId(), $otherAddr->getId() );
+		$this->assertEquals( 'unittest-other', $otherAddr->getFirstname() );
+	}
+
+
+	public function testSaveProductForeignIdPrice()
+	{
+		$item = $this->getOrderItem();
+		$ref = ['order/product'];
+
+		$owner = $this->object->save( $this->getBasket( $item->getId(), $ref, true ) );
+		$other = $this->object->save( $this->getBasket( $item->getId(), $ref, true ) );
+		$product = $this->object->get( $owner->getId(), $ref )->getProducts()->first();
+
+		// setting the ID resets the modified flag, so only the price is changed afterwards
+		$other = $this->object->get( $other->getId(), $ref );
+		$otherProduct = $other->getProducts()->first();
+		// saveProducts() renumbers the positions, so move the stored row out of the way
+		$this->object->getSubManager( 'product' )->save( ( clone $otherProduct )->setPosition( 99 ) );
+		$data = ['order.product.id' => $product->getId(), 'order.product.price' => '0.01'];
+		$otherProduct->fromArray( $data, true );
+		$this->object->save( $other );
+
+		$ownerProducts = $this->object->get( $owner->getId(), $ref )->getProducts()->col( null, 'order.product.id' );
+		$otherProducts = $this->object->get( $other->getId(), $ref )->getProducts()->col( null, 'order.product.id' );
+
+		$this->object->delete( [$owner->getId(), $other->getId()] );
+
+		$this->assertEquals( $product->getPrice()->getValue(), $ownerProducts->get( $product->getId() )?->getPrice()->getValue() );
+		$this->assertNull( $otherProducts->get( $product->getId() ) );
+		$this->assertContains( '0.01', $otherProducts->getPrice()->getValue()->values()->all() );
+	}
+
+
+	public function testSaveServiceAttributeForeignId()
+	{
+		$item = $this->getOrderItem();
+
+		$owner = $this->object->save( $this->getBasket( $item->getId(), ['order/service'], true ) );
+		$other = $this->object->save( $this->getBasket( $item->getId(), ['order/service'], true ) );
+
+		$ownerService = $this->object->get( $owner->getId(), ['order/service'] )->getService( 'payment', 0 );
+		$attrItem = $ownerService->getAttributeItems()->first( new \RuntimeException( 'No attribute found' ) );
+
+		$otherService = $this->object->get( $other->getId(), ['order/service'] )->getService( 'payment', 0 );
+		$data = [
+			'order.service.attribute.id' => $attrItem->getId(),
+			'order.service.attribute.parentid' => $otherService->getId(),
+			'order.service.attribute.type' => 'payment',
+			'order.service.attribute.code' => 'unittest-other',
+			'order.service.attribute.value' => 'unittest-other',
+		];
+		$otherService->setAttributeItems( [$this->object->createServiceAttribute()->fromArray( $data, true )] );
+		$this->object->getSubManager( 'service' )->save( $otherService );
+
+		$ownerAttrs = $this->object->get( $owner->getId(), ['order/service'] )->getService( 'payment', 0 )->getAttributeItems();
+		$otherAttrs = $this->object->get( $other->getId(), ['order/service'] )->getService( 'payment', 0 )->getAttributeItems();
+
+		$this->object->delete( [$owner->getId(), $other->getId()] );
+
+		$this->assertEquals( $attrItem->getValue(), $ownerAttrs->get( $attrItem->getId() )?->getValue() );
+		$this->assertNull( $otherAttrs->get( $attrItem->getId() ) );
+		$this->assertEquals( ['unittest-other'], $otherAttrs->getCode()->values()->all() );
+	}
+
+
 	public function testLoadSaveCoupons()
 	{
 		$ref = ['order/address', 'order/product', 'order/service'];

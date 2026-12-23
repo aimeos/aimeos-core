@@ -408,18 +408,6 @@ class Standard
 
 
 	/**
-	 * Checks if the item is modified
-	 *
-	 * @param \Aimeos\MShop\Common\Item\Iface $item Item object
-	 * @return bool True if the item is modified, false if not
-	 */
-	protected function isModified( \Aimeos\MShop\Common\Item\Iface $item ) : bool
-	{
-		return $item->isModified() || $item->getPrice()->isModified();
-	}
-
-
-	/**
 	 * Returns the prefix for the item properties and search keys.
 	 *
 	 * @return string Prefix for the item properties and search keys
@@ -457,6 +445,7 @@ class Standard
 		}
 
 		$manager = $this->object()->getSubManager( 'attribute' );
+		$this->resetForeign( $manager, $attrItems, 'order.service.attribute', $item->getId() );
 		$manager->delete( $item->getAttributeItemsDeleted() );
 		$manager->save( $attrItems, $fetch );
 
@@ -484,7 +473,9 @@ class Standard
 			$txItem->setParentId( $item->getId() );
 		}
 
-		$this->object()->getSubManager( 'transaction' )->save( $list, $fetch );
+		$manager = $this->object()->getSubManager( 'transaction' );
+		$this->resetForeign( $manager, $list, 'order.service.transaction', $item->getId() );
+		$manager->save( $list, $fetch );
 		return $item;
 	}
 }
