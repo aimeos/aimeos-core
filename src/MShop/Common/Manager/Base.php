@@ -26,6 +26,9 @@ abstract class Base implements \Aimeos\Macro\Iface
 	use DB;
 
 
+	/** @var \WeakMap<\Aimeos\MShop\Common\Item\Iface, string>|null */
+	private static ?\WeakMap $stored = null;
+
 	private \Aimeos\MShop\ContextIface $context;
 
 
@@ -381,7 +384,15 @@ abstract class Base implements \Aimeos\Macro\Iface
 
 		foreach( $this->object()->searchRefs( $map, $ref ) as $id => $row )
 		{
-			if( $item = $this->applyFilter( $this->create( (array) $row ) ) ) {
+			if( $item = $this->applyFilter( $this->create( (array) $row ) ) )
+			{
+				// ID and parent ID of sub-items as stored to skip the checks in resetForeign()
+				if( isset( $row[$prefix . 'parentid'] ) )
+				{
+					self::$stored ??= new \WeakMap();
+					self::$stored[$item] = $row[$prefix . 'id'] . '/' . $row[$prefix . 'parentid'];
+				}
+
 				$items[$id] = $item;
 			}
 		}
@@ -467,7 +478,8 @@ abstract class Base implements \Aimeos\Macro\Iface
 	 * Resets the IDs of the changed sub-items which aren't stored for the parent item
 	 *
 	 * The IDs can be part of the input, e.g. in the admin interfaces, and the sub-items
-	 * of other items would be overwritten and moved to the parent item otherwise.
+	 * of other items would be overwritten and moved to the parent item otherwise. Sub-items
+	 * whose ID and parent ID are unchanged since they have been fetched aren't checked.
 	 *
 	 * @param \Aimeos\MShop\Common\Manager\Iface $manager Manager of the sub-items, e.g. for "product/lists"
 	 * @param iterable $items List of sub-items implementing \Aimeos\MShop\Common\Item\Iface
@@ -476,14 +488,15 @@ abstract class Base implements \Aimeos\Macro\Iface
 	 */
 	protected function resetForeign( \Aimeos\MShop\Common\Manager\Iface $manager, iterable $items, string $prefix, ?string $parentId ) : void
 	{
-		// unchanged items aren't written
-		$items = map( $items )->filter( fn( $item ) => $item->getId() && $item->isModified() );
+		// unchanged items aren't written and fetched items of the parent item don't need a check
+		$items = map( $items )->filter( fn( $item ) => $item->getId() && $item->isModified()
+			&& ( self::$stored[$item] ?? null ) !== $item->getId() . '/' . $parentId );
 
 		if( $items->isEmpty() ) {
 			return;
 		}
 
-		$stored = [];
+		$found = [];
 
 		if( $parentId )
 		{
@@ -493,12 +506,12 @@ abstract class Base implements \Aimeos\Macro\Iface
 				$filter->compare( '==', $prefix . '.parentid', $parentId ),
 			] ) );
 
-			$stored = $manager->search( $filter )->all();
+			$found = $manager->search( $filter )->all();
 		}
 
 		foreach( $items as $item )
 		{
-			if( !isset( $stored[$item->getId()] ) ) {
+			if( !isset( $found[$item->getId()] ) ) {
 				$item->setId( null );
 			}
 		}

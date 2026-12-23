@@ -628,6 +628,48 @@ class StandardTest extends \PHPUnit\Framework\TestCase
 	}
 
 
+	public function testResetForeignFetched()
+	{
+		$item = $this->object->find( 'CNE', ['text'] );
+		$listItem = $item->getListItems( 'text' )->first()->setPosition( 99 );
+		$listId = $listItem->getId();
+
+		$listManager = $this->getMockBuilder( \Aimeos\MShop\Product\Manager\Lists\Standard::class )
+			->setConstructorArgs( [$this->context] )
+			->onlyMethods( ['search'] )
+			->getMock();
+
+		$listManager->expects( $this->never() )->method( 'search' );
+
+		$method = new \ReflectionMethod( \Aimeos\MShop\Product\Manager\Standard::class, 'resetForeign' );
+		$method->invoke( new \Aimeos\MShop\Product\Manager\Standard( $this->context ), $listManager, [$listItem], 'product.lists', $item->getId() );
+
+		$this->assertEquals( $listId, $listItem->getId() );
+	}
+
+
+	public function testResetForeignChanged()
+	{
+		$item = $this->object->find( 'CNE', ['text'] );
+		$other = $this->object->find( 'CNC', ['text'] );
+
+		// setting the ID resets the modified flag, so the position is changed afterwards
+		$listItem = $item->getListItems( 'text' )->first()->setId( $other->getListItems( 'text' )->firstKey() )->setPosition( 99 );
+
+		$listManager = $this->getMockBuilder( \Aimeos\MShop\Product\Manager\Lists\Standard::class )
+			->setConstructorArgs( [$this->context] )
+			->onlyMethods( ['search'] )
+			->getMock();
+
+		$listManager->expects( $this->once() )->method( 'search' )->willReturn( map() );
+
+		$method = new \ReflectionMethod( \Aimeos\MShop\Product\Manager\Standard::class, 'resetForeign' );
+		$method->invoke( new \Aimeos\MShop\Product\Manager\Standard( $this->context ), $listManager, [$listItem], 'product.lists', $item->getId() );
+
+		$this->assertNull( $listItem->getId() );
+	}
+
+
 	public function testGetSubManager()
 	{
 		$this->assertInstanceOf( \Aimeos\MShop\Common\Manager\Iface::class, $this->object->getSubManager( 'lists' ) );
