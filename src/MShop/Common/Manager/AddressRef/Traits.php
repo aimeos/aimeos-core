@@ -77,14 +77,23 @@ trait Traits
 		$manager = $this->object()->getSubManager( 'address' );
 		$manager->delete( $item->getAddressItemsDeleted()->keys() );
 
-		foreach( $item->getAddressItems() as $idx => $addrItem )
+		$addrItems = $item->getAddressItems();
+
+		foreach( $addrItems as $addrItem )
 		{
 			if( $addrItem->getParentId() != $item->getId() ) {
-				$addrItem = $addrItem->setId( null ); //create new address item if copied
+				$addrItem->setId( null ); //create new address item if copied
 			}
 
+			$addrItem->setParentId( $item->getId() );
+		}
+
+		$this->resetForeign( $manager, $addrItems, $domain . '.address', $item->getId() );
+
+		foreach( $addrItems as $idx => $addrItem )
+		{
 			// @phpstan-ignore argument.type
-			$addrItem = $manager->save( $addrItem->setParentId( $item->getId() ), $fetch );
+			$addrItem = $manager->save( $addrItem, $fetch );
 			// @phpstan-ignore argument.type, argument.type
 			$item->addAddressItem( $addrItem, (string) $idx );
 		}
