@@ -280,7 +280,9 @@ trait Traits
 			$listManager->delete( $rmListItems );
 
 
-			foreach( $item->getListItems( null, null, null, false ) as $listItem )
+			$listItems = $item->getListItems( null, null, null, false );
+
+			foreach( $listItems as $listItem )
 			{
 				$refDomain = $listItem->getDomain();
 
@@ -300,7 +302,13 @@ trait Traits
 					$listItem->setId( null ); // create new list item if copied
 				}
 
-				$listManager->save( $listItem->setParentId( $item->getId() ), $fetch );
+				$listItem->setParentId( $item->getId() );
+			}
+
+			$this->resetForeign( $listManager, $listItems, $domain . '.lists', $item->getId() );
+
+			foreach( $listItems as $listItem ) {
+				$listManager->save( $listItem, $fetch );
 				// @todo update list item in $item
 			}
 

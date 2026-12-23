@@ -291,6 +291,70 @@ class StandardTest extends \PHPUnit\Framework\TestCase
 	}
 
 
+	public function testSaveAddressItemsForeignId()
+	{
+		$owner = $this->object->save( $this->object->create()->setCode( 'unittest-owner' )
+			->addAddressItem( $this->object->createAddressItem()->setLastname( 'owner' ) ) );
+		$other = $this->object->save( $this->object->create()->setCode( 'unittest-other' ) );
+		$addrId = $this->object->get( $owner->getId(), ['customer/address'] )->getAddressItems()->firstKey();
+
+		// IDs of other items must not overwrite their address items
+		$entry = ['customer.address.id' => $addrId, 'customer.address.parentid' => $other->getId(), 'customer.address.lastname' => 'other'];
+		$this->object->save( $other->addAddressItem( $this->object->createAddressItem()->fromArray( $entry, true ) ) );
+
+		$ownerItems = $this->object->get( $owner->getId(), ['customer/address'] )->getAddressItems();
+		$otherItems = $this->object->get( $other->getId(), ['customer/address'] )->getAddressItems();
+		$this->object->delete( [$owner->getId(), $other->getId()] );
+
+		$this->assertEquals( [$addrId => 'owner'], $ownerItems->getLastname()->all() );
+		$this->assertEquals( ['other'], $otherItems->getLastname()->values()->all() );
+		$this->assertNotEquals( $addrId, $otherItems->firstKey() );
+	}
+
+
+	public function testSaveListItemsForeignId()
+	{
+		$owner = $this->object->save( $this->object->create()->setCode( 'unittest-owner' )
+			->addListItem( 'text', $this->object->createListItem()->setRefId( '1' ) ) );
+		$other = $this->object->save( $this->object->create()->setCode( 'unittest-other' ) );
+		$listId = $this->object->get( $owner->getId(), ['text'] )->getListItems( 'text' )->firstKey();
+
+		// IDs of other items must not overwrite their list items
+		$entry = ['customer.lists.id' => $listId, 'customer.lists.parentid' => $other->getId(), 'customer.lists.refid' => '2'];
+		$this->object->save( $other->addListItem( 'text', $this->object->createListItem()->fromArray( $entry, true ) ) );
+
+		$ownerItems = $this->object->get( $owner->getId(), ['text'] )->getListItems( 'text' );
+		$otherItems = $this->object->get( $other->getId(), ['text'] )->getListItems( 'text' );
+		$this->object->delete( [$owner->getId(), $other->getId()] );
+
+		$this->assertEquals( [$listId => '1'], $ownerItems->getRefId()->all() );
+		$this->assertEquals( ['2'], $otherItems->getRefId()->values()->all() );
+		$this->assertNotEquals( $listId, $otherItems->firstKey() );
+	}
+
+
+	public function testSavePropertyItemsForeignId()
+	{
+		$owner = $this->object->save( $this->object->create()->setCode( 'unittest-owner' )
+			->addPropertyItem( $this->object->createPropertyItem()->setType( 'newsletter' )->setValue( 'owner' ) ) );
+		$other = $this->object->save( $this->object->create()->setCode( 'unittest-other' ) );
+		$propId = $this->object->get( $owner->getId(), ['customer/property'] )->getPropertyItems()->firstKey();
+
+		// IDs of other items must not overwrite their property items
+		$entry = ['customer.property.id' => $propId, 'customer.property.parentid' => $other->getId(),
+			'customer.property.type' => 'newsletter', 'customer.property.value' => 'other'];
+		$this->object->save( $other->addPropertyItem( $this->object->createPropertyItem()->fromArray( $entry, true ) ) );
+
+		$ownerItems = $this->object->get( $owner->getId(), ['customer/property'] )->getPropertyItems();
+		$otherItems = $this->object->get( $other->getId(), ['customer/property'] )->getPropertyItems();
+		$this->object->delete( [$owner->getId(), $other->getId()] );
+
+		$this->assertEquals( [$propId => 'owner'], $ownerItems->getValue()->all() );
+		$this->assertEquals( ['other'], $otherItems->getValue()->values()->all() );
+		$this->assertNotEquals( $propId, $otherItems->firstKey() );
+	}
+
+
 	public function testCreateSearch()
 	{
 		$this->assertInstanceOf( \Aimeos\Base\Criteria\Iface::class, $this->object->filter() );
