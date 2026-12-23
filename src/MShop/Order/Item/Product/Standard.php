@@ -80,6 +80,17 @@ class Standard extends Base implements Iface
 
 
 	/**
+	 * Tests if the item or its price was modified.
+	 *
+	 * @return bool True if modified, false if not
+	 */
+	public function isModified() : bool
+	{
+		return parent::isModified() || $this->getPrice()->isModified();
+	}
+
+
+	/**
 	 * Sets the price item for the product.
 	 *
 	 * @param \Aimeos\MShop\Price\Item\Iface $price Price item containing price and additional costs
