@@ -243,7 +243,7 @@ class StandardTest extends \PHPUnit\Framework\TestCase
 		$return = $this->object->setPrice( $this->price );
 
 		$this->assertInstanceOf( \Aimeos\MShop\Order\Item\Service\Iface::class, $return );
-		$this->assertFalse( $this->object->isModified() );
+		$this->assertTrue( $this->object->isModified() );
 		$this->assertSame( $this->price, $this->object->getPrice() );
 	}
 

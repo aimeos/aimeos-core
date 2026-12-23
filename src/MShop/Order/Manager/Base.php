@@ -353,7 +353,9 @@ abstract class Base extends \Aimeos\MShop\Common\Manager\Base
 			$address->setParentId( $basket->getId() );
 		}
 
-		$this->object()->getSubManager( 'address' )->save( $addresses );
+		$manager = $this->object()->getSubManager( 'address' );
+		$this->resetForeign( $manager, $addresses, 'order.address', $basket->getId() );
+		$manager->save( $addresses );
 
 		return $this;
 	}
@@ -434,7 +436,9 @@ abstract class Base extends \Aimeos\MShop\Common\Manager\Base
 			}
 		}
 
-		$this->object()->getSubManager( 'product' )->save( $products );
+		$manager = $this->object()->getSubManager( 'product' );
+		$this->resetForeign( $manager, $products->merge( $products->getProducts()->flat( 1 ) ), 'order.product', $basket->getId() );
+		$manager->save( $products );
 
 		return $this;
 	}
@@ -459,7 +463,9 @@ abstract class Base extends \Aimeos\MShop\Common\Manager\Base
 			$service->setParentId( $basket->getId() );
 		}
 
-		$this->object()->getSubManager( 'service' )->save( $services );
+		$manager = $this->object()->getSubManager( 'service' );
+		$this->resetForeign( $manager, $services, 'order.service', $basket->getId() );
+		$manager->save( $services );
 
 		return $this;
 	}

@@ -1040,7 +1040,9 @@ class Standard
 			$attrItem->setParentId( $item->getId() );
 		}
 
-		$this->object()->getSubManager( 'attribute' )->save( $attrItems, $fetch );
+		$manager = $this->object()->getSubManager( 'attribute' );
+		$this->resetForeign( $manager, $attrItems, 'order.service.attribute', $item->getId() );
+		$manager->save( $attrItems, $fetch );
 		return $item;
 	}
 
@@ -1065,7 +1067,9 @@ class Standard
 			$txItem->setParentId( $item->getId() );
 		}
 
-		$this->object()->getSubManager( 'transaction' )->save( $list, $fetch );
+		$manager = $this->object()->getSubManager( 'transaction' );
+		$this->resetForeign( $manager, $list, 'order.service.transaction', $item->getId() );
+		$manager->save( $list, $fetch );
 		return $item;
 	}
 }

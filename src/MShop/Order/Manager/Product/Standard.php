@@ -1142,7 +1142,9 @@ class Standard
 			$attrItem->setParentId( $item->getId() );
 		}
 
-		$this->object()->getSubManager( 'attribute' )->save( $attrItems, $fetch );
+		$manager = $this->object()->getSubManager( 'attribute' );
+		$this->resetForeign( $manager, $attrItems, 'order.product.attribute', $item->getId() );
+		$manager->save( $attrItems, $fetch );
 		return $item;
 	}
 }

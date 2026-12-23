@@ -52,6 +52,17 @@ class Standard extends Base implements Iface
 
 
 	/**
+	 * Tests if the item or its price was modified.
+	 *
+	 * @return bool True if modified, false if not
+	 */
+	public function isModified() : bool
+	{
+		return parent::isModified() || $this->getPrice()->isModified();
+	}
+
+
+	/**
 	 * Returns the ID of the site the item is stored
 	 *
 	 * @return string Site ID (or null if not available)

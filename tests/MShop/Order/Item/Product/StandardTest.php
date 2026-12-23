@@ -528,7 +528,7 @@ class StandardTest extends \PHPUnit\Framework\TestCase
 
 		$this->assertInstanceOf( \Aimeos\MShop\Order\Item\Product\Iface::class, $return );
 		$this->assertSame( $this->price, $this->object->getPrice() );
-		$this->assertFalse( $this->object->isModified() );
+		$this->assertTrue( $this->object->isModified() );
 	}
 
 
