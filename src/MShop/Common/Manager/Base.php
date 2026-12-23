@@ -460,6 +460,48 @@ abstract class Base implements \Aimeos\Macro\Iface
 
 
 	/**
+	 * Resets the IDs of the changed sub-items which aren't stored for the parent item
+	 *
+	 * The IDs can be part of the input, e.g. in the admin interfaces, and the sub-items
+	 * of other items would be overwritten and moved to the parent item otherwise.
+	 *
+	 * @param \Aimeos\MShop\Common\Manager\Iface $manager Manager of the sub-items, e.g. for "product/lists"
+	 * @param iterable $items List of sub-items implementing \Aimeos\MShop\Common\Item\Iface
+	 * @param string $prefix Key prefix of the sub-items, e.g. "product.lists"
+	 * @param string|null $parentId ID of the parent item
+	 */
+	protected function resetForeign( \Aimeos\MShop\Common\Manager\Iface $manager, iterable $items, string $prefix, ?string $parentId ) : void
+	{
+		// unchanged items aren't written
+		$items = map( $items )->filter( fn( $item ) => $item->getId() && $item->isModified() );
+
+		if( $items->isEmpty() ) {
+			return;
+		}
+
+		$stored = [];
+
+		if( $parentId )
+		{
+			$filter = $manager->filter()->slice( 0, $items->count() );
+			$filter->add( $filter->and( [
+				$filter->compare( '==', $prefix . '.id', $items->map( fn( $item ) => $item->getId() )->values()->all() ),
+				$filter->compare( '==', $prefix . '.parentid', $parentId ),
+			] ) );
+
+			$stored = $manager->search( $filter )->all();
+		}
+
+		foreach( $items as $item )
+		{
+			if( !isset( $stored[$item->getId()] ) ) {
+				$item->setId( null );
+			}
+		}
+	}
+
+
+	/**
 	 * Returns the search plugins for transforming the search criteria
 	 *
 	 * @return \Aimeos\MW\Criteria\Plugin\Iface[] List of search plugins
