@@ -93,6 +93,8 @@ trait Traits
 			$propItem->setParentId( $item->getId() );
 		}
 
+		$this->resetForeign( $propManager, $propItems, $domain . '.property', $item->getId() );
+
 		$propManager->save( $propItems, $fetch );
 		return $item;
 	}
