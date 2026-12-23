@@ -208,6 +208,8 @@ trait Traits
 				$listItem->setParentId( $item->getId() );
 			}
 
+			$this->resetForeign( $listManager, $listItems, $domain . '.lists', $item->getId() );
+
 			// @phpstan-ignore argument.type
 			$listManager->save( $listItems, $fetch );
 
