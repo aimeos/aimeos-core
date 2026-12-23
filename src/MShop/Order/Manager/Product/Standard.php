@@ -434,6 +434,7 @@ class Standard
 		}
 
 		$manager = $this->object()->getSubManager( 'attribute' );
+		$this->resetForeign( $manager, $attrItems, 'order.product.attribute', $item->getId() );
 		// @phpstan-ignore argument.type
 		$manager->delete( $item->getAttributeItemsDeleted() );
 		// @phpstan-ignore argument.type
@@ -539,18 +540,6 @@ class Standard
 
 		// @phpstan-ignore argument.type
 		return $manager->search( $search, $ref );
-	}
-
-
-	/**
-	 * Checks if the item is modified
-	 *
-	 * @param \Aimeos\MShop\Common\Item\Iface $item Item object
-	 * @return bool True if the item is modified, false if not
-	 */
-	protected function isModified( \Aimeos\MShop\Common\Item\Iface $item ) : bool
-	{
-		return $item->isModified() || $item->getPrice()->isModified();
 	}
 
 

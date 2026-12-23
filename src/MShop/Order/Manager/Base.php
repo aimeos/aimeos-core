@@ -153,7 +153,9 @@ abstract class Base extends \Aimeos\MShop\Common\Manager\Base
 			}
 		}
 
-		$this->object()->getSubManager( 'address' )->save( $addresses->flat( 1 ) );
+		$manager = $this->object()->getSubManager( 'address' );
+		$this->resetForeign( $manager, $addresses->flat( 1 ), 'order.address', $item->getId() );
+		$manager->save( $addresses->flat( 1 ) );
 
 		return $this;
 	}
@@ -237,7 +239,10 @@ abstract class Base extends \Aimeos\MShop\Common\Manager\Base
 			}
 		}
 
-		$this->object()->getSubManager( 'product' )->save( $products );
+		$manager = $this->object()->getSubManager( 'product' );
+		// @phpstan-ignore argument.type
+		$this->resetForeign( $manager, $products->merge( $products->getProducts()->flat( 1 ) ), 'order.product', $item->getId() );
+		$manager->save( $products );
 
 		return $this;
 	}
@@ -267,7 +272,9 @@ abstract class Base extends \Aimeos\MShop\Common\Manager\Base
 			}
 		}
 
-		$this->object()->getSubManager( 'service' )->save( $services->flat( 1 ) );
+		$manager = $this->object()->getSubManager( 'service' );
+		$this->resetForeign( $manager, $services->flat( 1 ), 'order.service', $item->getId() );
+		$manager->save( $services->flat( 1 ) );
 
 		return $this;
 	}
@@ -295,7 +302,9 @@ abstract class Base extends \Aimeos\MShop\Common\Manager\Base
 			}
 		}
 
-		$this->object()->getSubManager( 'status' )->save( $statuses->flat( 1 ) );
+		$manager = $this->object()->getSubManager( 'status' );
+		$this->resetForeign( $manager, $statuses->flat( 1 ), 'order.status', $item->getId() );
+		$manager->save( $statuses->flat( 1 ) );
 
 		return $this;
 	}
